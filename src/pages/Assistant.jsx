@@ -45,7 +45,18 @@ function buildWelcome() {
   }
 }
 
+function isRealEdupathSource(source) {
+  if (!source) return false
+  if (source.resourceId) return true
+  const url = String(source.url || '').trim()
+  if (/^https?:\/\//i.test(url)) return true
+  if (/\.(pdf|md|txt|docx?)$/i.test(url)) return true
+  if (url.startsWith('/ressources/') || url.startsWith('/filieres/series/')) return true
+  return false
+}
+
 function AssistantMessage({ message, onReport, onFeedback, onCopy, copied, feedback, user }) {
+  const realSources = Array.isArray(message.sources) ? message.sources.filter(isRealEdupathSource) : []
   return (
     <div className="flex items-start gap-2.5 animate-fade-up">
       <span className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-primary-gradient text-on-primary shadow-soft">
@@ -59,13 +70,13 @@ function AssistantMessage({ message, onReport, onFeedback, onCopy, copied, feedb
             </p>
           )}
           <MarkdownLite text={message.content} />
-          {message.sources?.length > 0 && (
+          {realSources.length > 0 && (
             <div className="mt-3 border-t border-line pt-3">
               <p className="flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-muted">
                 <ShieldCheck size={12} className="text-success" aria-hidden="true" /> {fr.assistant.sources}
               </p>
               <div className="mt-2 space-y-2">
-                {message.sources.map((source, index) => (
+                {realSources.map((source, index) => (
                   <div key={`${source.title}-${index}`} className="rounded-xl border border-line bg-surface-2 p-2.5">
                     <div className="flex items-start justify-between gap-2">
                       <div className="min-w-0">

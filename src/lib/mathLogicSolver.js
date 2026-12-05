@@ -811,8 +811,8 @@ function trySolvePercentagesAndStats(question, isKr) {
   const norm = normLower(question)
 
   // A. Moyenne pondérée (notes avec coefficients)
-  if (/\b(moyenne|mwayen)\b/.test(norm) && /\b(coeff?|coefficient|coefficients|koyefisyan)\b/.test(norm)) {
-    const pairRegex = /(\d+(?:[.,]\d+)?)\s*(?:\(\s*)?(?:coeff?|coefficient|koyefisyan)\s*[:=]?\s*(\d+(?:[.,]\d+)?)\s*\)?/gi
+  if (/\b(moyenne|mwayen)\b/.test(norm) && /\b(coeff?|koef|coefficient|coefficients|koyefisyan)\b/.test(norm)) {
+    const pairRegex = /(\d+(?:[.,]\d+)?)\s*(?:\(\s*)?(?:coeff?|koef|coefficient|koyefisyan)\s*[:=]?\s*(\d+(?:[.,]\d+)?)\s*\)?/gi
     const pairs = []
     let match
     while ((match = pairRegex.exec(norm)) !== null) {
@@ -857,7 +857,7 @@ function trySolvePercentagesAndStats(question, isKr) {
 
   // B. Moyenne arithmétique simple
   const avgMatch = norm.match(/\b(?:moyenne|mwayen)\b(?:\s+(?:arithmetique|des\s+notes|de|nan))?\s*[:=]?\s*(.+)$/i)
-  if (avgMatch && !/\bcoeff/.test(norm)) {
+  if (avgMatch && !/\b(coeff?|koef|koyefisyan)\b/.test(norm)) {
     const nums = parseNumberList(avgMatch[1])
     if (nums.length >= 2) {
       const sum = nums.reduce((a, b) => a + b, 0)
@@ -922,7 +922,7 @@ function trySolvePercentagesAndStats(question, isKr) {
   }
 
   // D. X% de Y
-  const pctOfMatch = norm.match(/(\d+(?:[.,]\d+)?)\s*(?:%|pour\s*cent|pousan)\s+(?:de|d'|nan)\s+(\d+(?:[.,]\d+)?)/i)
+  const pctOfMatch = norm.match(/(\d+(?:[.,]\d+)?)\s*(?:%|pour\s*cent|pousan)\s+(?:de|d'|nan|sou)\s+(\d+(?:[.,]\d+)?)/i)
   if (pctOfMatch) {
     const pct = Number(pctOfMatch[1].replace(',', '.'))
     const total = Number(pctOfMatch[2].replace(',', '.'))
@@ -2116,8 +2116,8 @@ export function solveMathLogic(question, options = {}) {
 
   // Ne jamais court-circuiter une question d'établissement/tarif/concours imaginaire ou d'orientation pure
   const hasInstitutionGuard =
-    /\b(tarif\s+exact|concours\s+de\s+l|universite\s+imaginaire|atlantis)\b/.test(norm) ||
-    (/\b(universites?|ecoles?|lycees?|etablissements?|edumaps)\b/.test(norm) && !/\b(moyenne|pourcentage|suite|equation)\b/.test(norm))
+    /\b(tarif\s+exact|concours\s+de\s+l|universite\s+imaginaire|inivesite\s+imajine|imajine|atlantis)\b/.test(norm) ||
+    (/\b(universites?|inivesite|ecoles?|lekol|lycees?|etablissements?|edumaps)\b/.test(norm) && !/\b(moyenne|mwayen|pourcentage|pousan|suite|equation)\b/.test(norm))
   if (hasInstitutionGuard) return null
 
   const candidates = [

@@ -129,6 +129,14 @@ export default function EduMapsSidebar({
     [filteredEstablishments, visibleLimit],
   )
   const activeRoute = routes[activeRouteIndex] || null
+  const hasValidOrigin =
+    Array.isArray(originCoords) &&
+    originCoords.length >= 2 &&
+    Number.isFinite(Number(originCoords[0])) &&
+    Number.isFinite(Number(originCoords[1]))
+  const originCoordKey = hasValidOrigin
+    ? `${Number(originCoords[0]).toFixed(4)},${Number(originCoords[1]).toFixed(4)}`
+    : ''
 
   return (
     <aside
@@ -451,10 +459,11 @@ export default function EduMapsSidebar({
                 </div>
               </div>
               <Select
-                value={originCoords ? `${originCoords[0].toFixed(4)},${originCoords[1].toFixed(4)}` : ''}
+                value={originCoordKey}
                 onChange={(val) => {
                   if (!val) return
                   const [lng, lat] = val.split(',').map(Number)
+                  if (!Number.isFinite(lng) || !Number.isFinite(lat)) return
                   const city = HAITI_CITIES.find(
                     (c) => c.coordinates[0].toFixed(4) === lng.toFixed(4) && c.coordinates[1].toFixed(4) === lat.toFixed(4),
                   )
@@ -464,14 +473,14 @@ export default function EduMapsSidebar({
                 placeholder="Choisir une ville de départ…"
                 buttonClassName="!py-2 text-xs"
                 options={[
-                  ...(originCoords
+                  ...(hasValidOrigin
                     ? [{
-                        value: `${originCoords[0].toFixed(4)},${originCoords[1].toFixed(4)}`,
-                        label: originLabel,
+                        value: originCoordKey,
+                        label: originLabel || 'Point de départ',
                       }]
                     : []),
                   ...HAITI_CITIES
-                    .filter((city) => `${city.coordinates[0].toFixed(4)},${city.coordinates[1].toFixed(4)}` !== (originCoords ? `${originCoords[0].toFixed(4)},${originCoords[1].toFixed(4)}` : ''))
+                    .filter((city) => `${city.coordinates[0].toFixed(4)},${city.coordinates[1].toFixed(4)}` !== originCoordKey)
                     .map((city) => ({
                       value: `${city.coordinates[0].toFixed(4)},${city.coordinates[1].toFixed(4)}`,
                       label: `${city.name} (${city.department})`,
@@ -650,10 +659,10 @@ export default function EduMapsSidebar({
               {/* Instructions étape par étape */}
               <div>
                 <p className="mb-2 text-xs font-semibold uppercase tracking-wider text-muted">
-                  Instructions ({activeRoute.steps.length})
+                  Instructions ({(activeRoute.steps || []).length})
                 </p>
                 <ol className="space-y-1.5">
-                  {activeRoute.steps.map((step, index) => (
+                  {(activeRoute.steps || []).map((step, index) => (
                     <li key={step.id}>
                       <button
                         type="button"

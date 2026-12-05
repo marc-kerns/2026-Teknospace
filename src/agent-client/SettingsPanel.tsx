@@ -320,7 +320,7 @@ export default function SettingsPanel({ settings, onChange, onReset, compact = f
         </div>
         <div className="grid gap-[8px] sm:grid-cols-2">
           <label className="block text-xs">
-            <span className="font-semibold text-text">Modèle Gemini</span>
+            <span className="font-semibold text-text">Modèle IA</span>
             <select
               value={settings.limites.modele}
               onChange={(e) => patchLimites('modele', e.target.value)}
@@ -328,6 +328,7 @@ export default function SettingsPanel({ settings, onChange, onReset, compact = f
             >
               <option value="gemini-4-hydrogen">Gemini 4 Hydrogen (général)</option>
               <option value="gemini-3.1-flash-lite">Gemini 3.1 Flash-Lite (rapide)</option>
+              <option value="local-llm">Modèle local (Ollama / llama.cpp)</option>
               <option value="auto">Auto (selon le mode)</option>
             </select>
           </label>

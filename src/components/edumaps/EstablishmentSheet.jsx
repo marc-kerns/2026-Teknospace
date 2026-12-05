@@ -66,7 +66,14 @@ export default function EstablishmentSheet({
         : AlertTriangle
 
   const photoUrl = CATEGORY_IMAGES[primaryCat.imageKey] || CATEGORY_IMAGES.university
-  const coordsText = `${establishment.coordinates[1].toFixed(5)}, ${establishment.coordinates[0].toFixed(5)}`
+  const hasValidCoords =
+    Array.isArray(establishment.coordinates) &&
+    establishment.coordinates.length >= 2 &&
+    Number.isFinite(Number(establishment.coordinates[0])) &&
+    Number.isFinite(Number(establishment.coordinates[1]))
+  const coordsText = hasValidCoords
+    ? `${Number(establishment.coordinates[1]).toFixed(5)}, ${Number(establishment.coordinates[0]).toFixed(5)}`
+    : 'Non confirmées'
 
   const copyCoords = async () => {
     let ok = false

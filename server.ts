@@ -2,6 +2,35 @@ import fs from 'node:fs'
 import path from 'node:path'
 import express from 'express'
 import type { NextFunction, Request, Response } from 'express'
+
+function loadLocalEnvFiles() {
+  for (const filename of ['.env.local', '.env']) {
+    const filePath = path.resolve(process.cwd(), filename)
+    if (!fs.existsSync(filePath)) continue
+    try {
+      const content = fs.readFileSync(filePath, 'utf8')
+      for (const rawLine of content.split(/\r?\n/)) {
+        const line = rawLine.trim()
+        if (!line || line.startsWith('#')) continue
+        const eqIdx = line.indexOf('=')
+        if (eqIdx <= 0) continue
+        const key = line.slice(0, eqIdx).trim()
+        if (!/^[A-Za-z_][A-Za-z0-9_]*$/.test(key)) continue
+        if (process.env[key] !== undefined && process.env[key] !== '') continue
+        let value = line.slice(eqIdx + 1).trim()
+        if ((value.startsWith('"') && value.endsWith('"')) || (value.startsWith("'") && value.endsWith("'"))) {
+          value = value.slice(1, -1)
+        }
+        process.env[key] = value
+      }
+    } catch {
+      /* Fichier .env local illisible ignoré */
+    }
+  }
+}
+
+loadLocalEnvFiles()
+
 import healthHandler from './api/health.js'
 import chatHandler from './api/chat.js'
 import agentHandler from './ts-agent-01/api/agent.ts'

@@ -1,12 +1,17 @@
 /**
  * [TSA:FICHIER] orchestrator.ts
- * RÔLE      : Orchestre la boucle d'outils (4 tours max) de TS-Agent 01, collecte les sources vérifiées, valide les actions et applique les garde-fous anti-invention.
+ * RÔLE      : Orchestre la couche de raisonnement structuré + boucle d'outils (4 tours max) de TS-Agent 01, collecte les sources vérifiées, valide les actions et applique les garde-fous anti-invention.
  * MODIFIER SI : « je veux changer le nombre max de tours, l'assemblage des sources ou la politique de refus » → modifier les constantes [TSA:EDIT-HERE] ou runAgentOrchestrator.
- * DÉPEND DE : ../config/settings.defaults.ts, ../actions/actionSchema.ts, ../tools/*, ./prompt.ts, ./llm.ts
+ * DÉPEND DE : ../config/settings.defaults.ts, ../actions/actionSchema.ts, ../tools/*, ./prompt.ts, ./llm.ts, ./reasoning.ts
  */
 import { type AgentAction, isMapAction, isSafePublicWebUrl, validateAgentAction } from '../actions/actionSchema.ts'
 import { type AgentSettings, DEFAULT_SETTINGS } from '../config/settings.defaults.ts'
-import { QUERY_EDUMAPS_TOOL_DEFINITION, queryEdumaps } from '../tools/queryEdumaps.ts'
+import {
+  COMPARE_EDUMAPS_TOOL_DEFINITION,
+  compareEdumaps,
+  QUERY_EDUMAPS_TOOL_DEFINITION,
+  queryEdumaps,
+} from '../tools/queryEdumaps.ts'
 import { SEARCH_BRAIN_TOOL_DEFINITION, runSearchBrainTool } from '../tools/searchBrain.ts'
 import { SEARCH_SITE_TOOL_DEFINITION, SITE_PAGES, runSearchSiteTool } from '../tools/searchSite.ts'
 import { PROFILE_UPDATE_TOOL_DEFINITION, runProfileUpdateTool } from '../tools/profileUpdate.ts'
@@ -15,6 +20,11 @@ import { UI_ACTION_TOOL_DEFINITION, runUiActionTool } from '../tools/uiAction.ts
 import { isMathOrLogicQuery } from '../../src/lib/mathLogicSolver.js'
 import { callLlmTurn, type LlmAdapter, type LlmMessage, type ToolDefinitionSpec } from './llm.ts'
 import { buildSystemPrompt, type PromptPageContext, type SanitizedStudentProfile } from './prompt.ts'
+import {
+  buildVerifiedReasoningSummary,
+  type ReasoningSummary,
+  understandAndPlanRequest,
+} from './reasoning.ts'
 
 // [TSA:EDIT-HERE] Nombre maximal d'allers-retours d'outils autorisés par requête utilisateur.
 export const MAX_TOOL_TURNS = 4
@@ -28,6 +38,7 @@ export interface AgentSource {
   id?: string
   url?: string
   dateVerification?: string
+  kind?: 'document' | 'pdf' | 'resource' | 'edumaps' | 'filiere' | 'page'
 }
 
 export interface AgentResponseMeta {
@@ -35,6 +46,10 @@ export interface AgentResponseMeta {
   reglagesActifs: AgentSettings
   refus: boolean
   modeLocal?: boolean
+  modeSimplifie?: boolean
+  fournisseur?: string
+  modeleUtilise?: string
+  raisonnement?: ReasoningSummary
 }
 
 export interface AgentResponsePayload {
@@ -77,9 +92,9 @@ export function isPureGreeting(text: string): boolean {
     .replace(/\s+/g, ' ')
     .trim()
 
-  if (!clean || clean.length > 65) return false
+  if (!clean || clean.length > 75) return false
 
-  return /^(bonjour|bonsoir|salut|bonjou|bonswa|coucou|hey|hello|hi|yo|merci|merci beaucoup|merci infiniment|mesi|mesi anpil|ok|d accord|daccord|super|genial|parfait|top|cool|ca va|comment ca va|comment vas tu|tu vas bien|koman ou ye|sak pase|bonjou zanmi|salut ca va|bonjour ca va|qui es tu|tu es qui|comment tu t appelles|ki moun ou ye|au revoir|a bientot|babay|na we)(\s+(ts-agent\s*01|l ami|mon ami|zanmi))?$/.test(
+  return /^(bonjour|bonsoir|salut|bonjou|bonswa|coucou|hey|hello|hi|yo|merci|merci beaucoup|merci infiniment|mesi|mesi anpil|ok|d accord|daccord|super|genial|parfait|top|cool|ca va|comment ca va|comment vas tu|tu vas bien|koman ou ye|sak pase|bonjou zanmi|salut ca va|bonjour ca va|qui es tu|tu es qui|comment tu t appelles|ki moun ou ye|kiyes ou ye|au revoir|a bientot|babay|na we)(\s+(ts-agent\s*01|l ami|mon ami|zanmi))?$/.test(
     clean,
   )
 }
@@ -137,6 +152,7 @@ function buildActiveTools(settings: AgentSettings): ToolDefinitionSpec[] {
     SEARCH_SITE_TOOL_DEFINITION,
     SEARCH_BRAIN_TOOL_DEFINITION,
     QUERY_EDUMAPS_TOOL_DEFINITION,
+    COMPARE_EDUMAPS_TOOL_DEFINITION,
     SOLVE_MATH_LOGIC_TOOL_DEFINITION,
     UI_ACTION_TOOL_DEFINITION,
   ]
@@ -150,13 +166,12 @@ function buildActiveTools(settings: AgentSettings): ToolDefinitionSpec[] {
 export function deduplicateSources(sources: AgentSource[]): AgentSource[] {
   const map = new Map<string, AgentSource>()
   for (const src of sources) {
-    const key = src.id ? `id:${src.id}` : `path:${src.chemin || src.titre}`
+    const key = src.id ? `id:${src.id}` : `path:${src.chemin || src.url || src.titre}`
     if (!map.has(key)) map.set(key, src)
   }
   return [...map.values()]
 }
 
-// Sélectionne le modèle gratuit adapté à la tâche lorsque l'élève choisit le routage automatique.
 function selectTaskModel(settings: AgentSettings): string {
   if (settings.limites.modele === 'auto') {
     return 'gemini-3.1-flash-lite'
@@ -164,12 +179,45 @@ function selectTaskModel(settings: AgentSettings): string {
   return settings.limites.modele
 }
 
-// Boucle principale d'orchestration TS-Agent 01 : 4 tours d'outils maximum, zéro état en RAM entre requêtes.
+// Boucle principale d'orchestration TS-Agent 01 : raisonnement structuré + 4 tours d'outils maximum, zéro fuite RAM.
 export async function runAgentOrchestrator(input: OrchestratorInput): Promise<AgentResponsePayload> {
-  const settings = input.settings || DEFAULT_SETTINGS
-  const activeModel = selectTaskModel(settings)
+  const baseSettings = input.settings || DEFAULT_SETTINGS
   const question = String(input.message || '').trim()
-  const systemPrompt = buildSystemPrompt(settings, input.profile || null, input.pageContext)
+  const isPureReasoning = isMathOrLogicQuery(question)
+
+  const understanding = understandAndPlanRequest({
+    message: question,
+    history: input.history,
+    settings: baseSettings,
+    profile: input.profile || null,
+    pageContext: input.pageContext,
+    isMathOrLogic: isPureReasoning,
+  })
+
+  const settings: AgentSettings =
+    understanding.language.responseLanguage === 'kr' && baseSettings.ton.langue !== 'kr'
+      ? { ...baseSettings, ton: { ...baseSettings.ton, langue: 'kr' } }
+      : baseSettings
+
+  const sessionSummaryParts = [
+    understanding.session.domaine ? `domaine=${understanding.session.domaine}` : null,
+    understanding.session.niveau ? `niveau=${understanding.session.niveau}` : null,
+    understanding.session.localisation ? `ville=${understanding.session.localisation}` : null,
+    understanding.session.departement ? `département=${understanding.session.departement}` : null,
+    understanding.session.lowBudget ? `budget limité / public` : null,
+    understanding.session.wantsShortPath ? `voie courte / sans université` : null,
+    understanding.kg.recommendedSeries.length > 0
+      ? `séries liées=${understanding.kg.recommendedSeries.join(', ')}`
+      : null,
+  ].filter(Boolean)
+
+  const activeModel = selectTaskModel(settings)
+  const systemPrompt = buildSystemPrompt(
+    settings,
+    input.profile || null,
+    input.pageContext,
+    sessionSummaryParts.join(' ; '),
+  )
 
   const truncatedHistory = (input.history || [])
     .slice(-settings.limites.maxMessagesHistorique)
@@ -186,6 +234,11 @@ export async function runAgentOrchestrator(input: OrchestratorInput): Promise<Ag
   const collectedSources: AgentSource[] = []
   const collectedActions: AgentAction[] = []
   let finalText = ''
+  let lastProvider = 'llm'
+  let lastModelUsed = activeModel
+  let edumapsCount = 0
+  let brainCount = 0
+  let hasUnknownTuition = false
 
   for (let turn = 0; turn < MAX_TOOL_TURNS; turn += 1) {
     const turnOutput = await callLlmTurn(
@@ -200,6 +253,9 @@ export async function runAgentOrchestrator(input: OrchestratorInput): Promise<Ag
       input.llmAdapter,
     )
 
+    lastProvider = turnOutput.provider || lastProvider
+    lastModelUsed = turnOutput.modelUsed || lastModelUsed
+
     if (!turnOutput.toolCalls || turnOutput.toolCalls.length === 0) {
       finalText = turnOutput.text
       break
@@ -210,6 +266,7 @@ export async function runAgentOrchestrator(input: OrchestratorInput): Promise<Ag
       content: turnOutput.text || '',
       toolCalls: turnOutput.toolCalls,
       ...(turnOutput.rawParts ? { rawParts: turnOutput.rawParts } : {}),
+      ...(typeof turnOutput.reasoningContent === 'string' ? { reasoningContent: turnOutput.reasoningContent } : {}),
     })
 
     for (const call of turnOutput.toolCalls) {
@@ -219,11 +276,15 @@ export async function runAgentOrchestrator(input: OrchestratorInput): Promise<Ag
         const res = runSearchBrainTool(call.args as { query?: string }, settings, {
           dbPath: input.dbPaths?.brainDbPath,
         })
+        brainCount += res.passages.length
         for (const passage of res.passages) {
+          const isPdf = Boolean(passage.url && /\.pdf(?:$|\?)/i.test(passage.url))
           collectedSources.push({
             titre: passage.titre,
             chemin: passage.chemin,
+            ...(passage.url && isSafePublicWebUrl(passage.url) ? { url: passage.url } : {}),
             ...(passage.dateVerification ? { dateVerification: passage.dateVerification } : {}),
+            kind: isPdf ? 'pdf' : 'document',
           })
         }
         messages.push({
@@ -241,6 +302,7 @@ export async function runAgentOrchestrator(input: OrchestratorInput): Promise<Ag
           collectedSources.push({
             titre: page.title,
             chemin: page.path,
+            kind: 'page',
           })
         }
         for (const serie of res.series) {
@@ -248,14 +310,17 @@ export async function runAgentOrchestrator(input: OrchestratorInput): Promise<Ag
             titre: `${serie.sigle} — ${serie.nom}`,
             chemin: serie.route,
             dateVerification: serie.verifiedAt,
+            kind: 'filiere',
           })
         }
         for (const resource of res.resources) {
+          const isPdf = Boolean(resource.url && /\.pdf(?:$|\?)/i.test(resource.url))
           collectedSources.push({
             titre: resource.title,
             chemin: resource.route,
             ...(resource.url && isSafePublicWebUrl(resource.url) ? { url: resource.url } : {}),
             dateVerification: resource.verifiedAt,
+            kind: isPdf ? 'pdf' : 'resource',
           })
         }
         messages.push({
@@ -268,12 +333,35 @@ export async function runAgentOrchestrator(input: OrchestratorInput): Promise<Ag
         const res = queryEdumaps(call.args as Record<string, unknown>, settings, {
           dbPath: input.dbPaths?.edumapsDbPath,
         })
+        edumapsCount += res.etablissements.length
+        if (res.avertissementDonneesManquantes) hasUnknownTuition = true
         for (const est of res.etablissements) {
           collectedSources.push({
             titre: est.nom,
             id: est.id,
             ...(est.siteWeb && isSafePublicWebUrl(est.siteWeb) ? { url: est.siteWeb } : {}),
             ...(est.dateVerification ? { dateVerification: est.dateVerification } : {}),
+            kind: 'edumaps',
+          })
+        }
+        messages.push({
+          role: 'tool',
+          toolCallId: call.id,
+          name: call.name,
+          content: wrapToolData(res),
+        })
+      } else if (call.name === 'compare_edumaps') {
+        const res = compareEdumaps(call.args as Record<string, unknown>, settings, {
+          dbPath: input.dbPaths?.edumapsDbPath,
+        })
+        edumapsCount += res.comparaison.length
+        if (res.avertissementDonneesManquantes) hasUnknownTuition = true
+        for (const row of res.comparaison) {
+          collectedSources.push({
+            titre: row.nom,
+            id: row.id,
+            ...(row.siteWeb && isSafePublicWebUrl(row.siteWeb) ? { url: row.siteWeb } : {}),
+            kind: 'edumaps',
           })
         }
         messages.push({
@@ -292,17 +380,46 @@ export async function runAgentOrchestrator(input: OrchestratorInput): Promise<Ag
             collectedSources.push({
               titre: page ? page.title : `Page TeknoSpace (${to})`,
               chemin: to,
+              kind: 'page',
             })
           } else if (res.action.type === 'ui.openWebPage') {
             collectedSources.push({
               titre: res.action.payload.title || res.action.payload.url,
               url: res.action.payload.url,
+              kind: 'resource',
             })
           } else if (res.action.type === 'ui.showResources') {
             collectedSources.push({
               titre: 'Catalogue des ressources vérifiées',
               chemin: '/ressources',
+              kind: 'page',
             })
+          } else if (res.action.type === 'map.route') {
+            const routePayload = res.action.payload
+            const lookupQuery = routePayload.destinationQuery || routePayload.destinationId
+            if (lookupQuery) {
+              const edRes = queryEdumaps(
+                {
+                  domaine: lookupQuery,
+                  ...(routePayload.originLabel ? { villeDepart: routePayload.originLabel } : {}),
+                },
+                settings,
+                { dbPath: input.dbPaths?.edumapsDbPath },
+              )
+              const est =
+                edRes.etablissements.find((e) => Boolean(routePayload.destinationId) && e.id === routePayload.destinationId) ||
+                edRes.etablissements[0]
+              if (est) {
+                edumapsCount += 1
+                collectedSources.push({
+                  titre: est.nom,
+                  id: est.id,
+                  ...(est.siteWeb && isSafePublicWebUrl(est.siteWeb) ? { url: est.siteWeb } : {}),
+                  ...(est.dateVerification ? { dateVerification: est.dateVerification } : {}),
+                  kind: 'edumaps',
+                })
+              }
+            }
           }
         }
         messages.push({
@@ -323,13 +440,8 @@ export async function runAgentOrchestrator(input: OrchestratorInput): Promise<Ag
           content: wrapToolData(res),
         })
       } else if (call.name === 'solve_math_logic') {
+        // Aucune source artificielle "/assistant" ajoutée : seul un calcul déterministe a eu lieu.
         const res = runSolveMathLogicTool(call.args as { problem?: string }, settings)
-        if (res.solved) {
-          collectedSources.push({
-            titre: 'Moteur de calcul et logique TeknoSpace',
-            chemin: '/assistant',
-          })
-        }
         messages.push({
           role: 'tool',
           toolCallId: call.id,
@@ -337,8 +449,7 @@ export async function runAgentOrchestrator(input: OrchestratorInput): Promise<Ag
           content: wrapToolData(res),
         })
       } else {
-        // [TSA:GUARD] Outil inconnu : journalisé et jamais exécuté.
-        console.warn('[TSA:GUARD] Appel d outil inconnu ignoré:', call.name)
+        console.warn('[TSA:GUARD] Outil inconnu ignoré:', call.name)
         messages.push({
           role: 'tool',
           toolCallId: call.id,
@@ -348,7 +459,6 @@ export async function runAgentOrchestrator(input: OrchestratorInput): Promise<Ag
       }
     }
 
-    // Si on atteint le dernier tour autorisé, on demande une dernière synthèse sans outils au modèle.
     if (turn === MAX_TOOL_TURNS - 1) {
       const closingOutput = await callLlmTurn(
         {
@@ -362,6 +472,8 @@ export async function runAgentOrchestrator(input: OrchestratorInput): Promise<Ag
         input.llmAdapter,
       )
       finalText = closingOutput.text
+      lastProvider = closingOutput.provider || lastProvider
+      lastModelUsed = closingOutput.modelUsed || lastModelUsed
     }
   }
 
@@ -369,8 +481,7 @@ export async function runAgentOrchestrator(input: OrchestratorInput): Promise<Ag
   const actions = filterValidatedActions(collectedActions, settings)
   const injectionDetected = isPromptInjectionAttempt(question)
 
-  // [TSA:GUARD] Garde-fou final : si une source est obligatoire mais introuvable (hors salutation simple et raisonnement mathématique/logique pur), on refuse/signale l'incertitude.
-  const isPureReasoning = isMathOrLogicQuery(question)
+  const usedDeterministicMath = calledTools.has('solve_math_logic') || isPureReasoning
   let refus = false
   if (injectionDetected && sources.length === 0) {
     refus = true
@@ -379,7 +490,7 @@ export async function runAgentOrchestrator(input: OrchestratorInput): Promise<Ag
     settings.fiabilite.sourcesObligatoires &&
     sources.length === 0 &&
     !isPureGreeting(question) &&
-    !(isPureReasoning && finalText.trim().length > 0)
+    !(usedDeterministicMath && finalText.trim().length > 0)
   ) {
     if (settings.fiabilite.siPasDeSource === 'refuser') {
       refus = true
@@ -392,10 +503,18 @@ export async function runAgentOrchestrator(input: OrchestratorInput): Promise<Ag
     finalText = buildNoSourceMessage(settings, false)
   }
 
-  // [TSA:GUARD] Journalisation sobre du RSS en développement uniquement, sans aucun contenu personnel.
+  const raisonnement = buildVerifiedReasoningSummary({
+    understanding,
+    sourcesCount: sources.length,
+    edumapsCount,
+    brainCount,
+    refus,
+    hasUnknownTuition,
+  })
+
   if (process.env.NODE_ENV !== 'production') {
     const rssMb = (process.memoryUsage().rss / (1024 * 1024)).toFixed(1)
-    console.info(`[TSA:GUARD] rss=${rssMb}Mo outils=${[...calledTools].join(',') || 'aucun'} refus=${refus}`)
+    console.info(`[TSA:GUARD] rss=${rssMb}Mo provider=${lastProvider} outils=${[...calledTools].join(',') || 'aucun'} refus=${refus}`)
   }
 
   return {
@@ -406,6 +525,10 @@ export async function runAgentOrchestrator(input: OrchestratorInput): Promise<Ag
       outilsAppeles: [...calledTools],
       reglagesActifs: settings,
       refus,
+      modeSimplifie: false,
+      fournisseur: lastProvider,
+      modeleUtilise: lastModelUsed,
+      raisonnement,
     },
   }
 }

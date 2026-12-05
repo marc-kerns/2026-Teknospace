@@ -20,22 +20,22 @@ function writeJson(key, value) {
   }
 }
 
-export const getEduMapsFavorites = () => {
-  const list = readJson(KEY_FAVORITES, [])
-  return Array.isArray(list) ? list : []
+function cleanStringList(raw, limit) {
+  if (!Array.isArray(raw)) return []
+  const cleaned = raw.filter((item) => typeof item === 'string' && item.trim().length > 0)
+  return typeof limit === 'number' ? cleaned.slice(0, limit) : cleaned
 }
+
+export const getEduMapsFavorites = () => cleanStringList(readJson(KEY_FAVORITES, []))
 
 export const saveEduMapsFavorites = (ids) => {
-  writeJson(KEY_FAVORITES, [...new Set(ids)])
+  writeJson(KEY_FAVORITES, [...new Set(cleanStringList(ids))])
 }
 
-export const getEduMapsCompare = () => {
-  const list = readJson(KEY_COMPARE, [])
-  return Array.isArray(list) ? list.slice(0, 4) : []
-}
+export const getEduMapsCompare = () => cleanStringList(readJson(KEY_COMPARE, []), 4)
 
 export const saveEduMapsCompare = (ids) => {
-  writeJson(KEY_COMPARE, [...new Set(ids)].slice(0, 4))
+  writeJson(KEY_COMPARE, [...new Set(cleanStringList(ids))].slice(0, 4))
 }
 
 export const getDistanceUnit = () => {
@@ -47,10 +47,7 @@ export const saveDistanceUnit = (unit) => {
   writeJson(KEY_UNIT, unit === 'mi' ? 'mi' : 'km')
 }
 
-export const getRecentSearches = () => {
-  const list = readJson(KEY_RECENTS, [])
-  return Array.isArray(list) ? list.slice(0, 6) : []
-}
+export const getRecentSearches = () => cleanStringList(readJson(KEY_RECENTS, []), 6)
 
 export const pushRecentSearch = (term) => {
   const clean = String(term || '').trim()

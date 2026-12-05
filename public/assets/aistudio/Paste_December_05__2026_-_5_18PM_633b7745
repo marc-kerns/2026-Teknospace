@@ -1,0 +1,985 @@
+# MISSION MAJEURE — TRANSFORMATION DE TS-AGENT 01 EN VÉRITABLE AGENT IA INTELLIGENT
+
+## PROJET : TEKNOSPACE / EDUPATH AI
+## AGENT : TS-AGENT 01
+## CERVEAU DOCUMENTAIRE : TS-o1
+## OBJECTIF : CRÉER UN AGENT IA CAPABLE DE RAISONNER, COMPRENDRE LE CRÉOLE HAÏTIEN, MAÎTRISER LE SYSTÈME ÉDUCATIF HAÏTIEN ET AGIR SUR TOUTE LA PLATEFORME.
+
+---
+
+# 1. OBJECTIF GÉNÉRAL
+
+Je veux transformer radicalement les capacités intellectuelles de TS-Agent 01.
+
+Actuellement, le mode local présente des limitations importantes :
+
+- Il comprend mal les demandes formulées en créole haïtien.
+- Il ne comprend pas suffisamment les formulations naturelles et les expressions courantes.
+- Il donne parfois des réponses simplistes, incomplètes ou hors sujet.
+- Il possède une compréhension limitée du système éducatif haïtien.
+- Il ne sait pas suffisamment analyser une situation complexe.
+- Il ne sait pas toujours relier plusieurs informations pour construire une réponse cohérente.
+- Il fonctionne trop souvent comme un système de détection de mots-clés.
+- Il ne donne pas l'impression d'être un véritable agent IA autonome.
+
+Je ne veux pas simplement améliorer quelques réponses prédéfinies ou ajouter 200 synonymes dans des expressions régulières.
+
+Je veux une véritable évolution de son architecture intellectuelle.
+
+**TS-Agent 01 doit devenir un agent IA capable de comprendre, raisonner, planifier, rechercher, vérifier, utiliser des outils et accomplir des tâches.**
+
+Il doit être particulièrement performant sur l'éducation haïtienne, mais ne doit pas être limité à ce domaine.
+
+---
+
+# 2. AUDIT OBLIGATOIRE AVANT TOUTE MODIFICATION
+
+Avant de coder :
+
+1. Examiner l'intégralité de l'architecture actuelle de TS-Agent 01.
+2. Examiner `localFallback.ts`.
+3. Examiner `orchestrator.ts`.
+4. Examiner `llm.ts`.
+5. Examiner `prompt.ts`.
+6. Examiner `brain/search.ts`.
+7. Examiner `tools/searchBrain.ts`.
+8. Examiner `tools/queryEdumaps.ts`.
+9. Examiner `tools/searchSite.ts`.
+10. Examiner `tools/uiAction.ts`.
+11. Examiner `actions/actionSchema.ts`.
+12. Examiner `config/settings.defaults.ts` et `settings.schema.ts`.
+13. Examiner toutes les bases documentaires et leurs véritables contenus.
+14. Examiner les tests existants, notamment les scénarios éducatifs haïtiens et les tests de requêtes complexes.
+15. Examiner le fonctionnement du fournisseur `local` et déterminer exactement quel moteur produit les réponses.
+
+Je veux une distinction claire entre :
+
+- Les fonctionnalités réellement opérationnelles.
+- Les fonctionnalités simulées.
+- Les réponses déterministes.
+- Les capacités d'un véritable modèle de langage.
+- Les outils existants.
+- Les fonctionnalités qui ne sont pas encore connectées.
+
+Ne considère jamais qu'une fonctionnalité fonctionne simplement parce qu'elle existe dans un fichier.
+
+Ne supprime pas les fonctionnalités existantes sans justification.
+
+Ne reconstruis pas inutilement les modules déjà performants.
+
+---
+
+# 3. CONSTRUIRE UNE VÉRITABLE INTELLIGENCE DE RAISONNEMENT
+
+C'est la priorité absolue.
+
+TS-Agent 01 doit disposer d'un véritable moteur de raisonnement utilisant un modèle de langage adapté.
+
+Il doit être capable de :
+
+- Comprendre une demande même lorsqu'elle est longue et mal formulée.
+- Identifier le véritable objectif de l'utilisateur.
+- Décomposer une question complexe en plusieurs sous-problèmes.
+- Identifier les informations manquantes.
+- Déterminer quelles connaissances sont nécessaires.
+- Consulter les bons outils.
+- Comparer plusieurs informations.
+- Détecter les contradictions.
+- Identifier les erreurs dans ses propres hypothèses.
+- Construire une réponse logique.
+- Adapter la profondeur de sa réponse à la difficulté de la question.
+- Reprendre le contexte d'une conversation précédente.
+- Expliquer ses conclusions avec des éléments vérifiables.
+
+## 3.1 Architecture de raisonnement
+
+Implémenter une architecture structurée :
+
+A. Understanding Layer
+
+Comprendre la demande et extraire :
+
+- L'intention.
+- Le domaine.
+- La langue.
+- Le contexte.
+- Les contraintes.
+- L'objectif final.
+- Les informations déjà disponibles.
+
+B. Planning Layer
+
+Construire un plan interne lorsque la demande nécessite plusieurs étapes.
+
+Exemple :
+
+Question : « Mwen rete Okay, mwen vle vin enfimyè, ki lekòl ki ka ede m ? »
+
+L'agent doit identifier :
+
+1. La langue : créole haïtien.
+2. La localisation : Les Cayes.
+3. L'objectif : devenir infirmier ou infirmière.
+4. Le domaine : santé.
+5. Les formations pertinentes.
+6. Les établissements documentés.
+7. Les conditions d'admission.
+8. Les éventuelles possibilités de financement.
+9. Les informations manquantes.
+10. Les outils à consulter.
+
+C. Tool Selection Layer
+
+L'agent doit sélectionner intelligemment les outils nécessaires.
+
+Exemples :
+
+- `search_brain` pour les connaissances documentaires.
+- `query_edumaps` pour les établissements.
+- `search_site` pour les informations du site.
+- `solve_math_logic` pour les calculs et problèmes logiques.
+- `ui_action` pour les actions autorisées dans l'interface.
+- D'autres outils futurs selon les besoins.
+
+D. Execution Layer
+
+Exécuter le plan en utilisant les outils disponibles.
+
+E. Verification Layer
+
+Vérifier les résultats obtenus :
+
+- Les données correspondent-elles à la demande ?
+- Les établissements existent-ils réellement ?
+- Les sources sont-elles suffisamment fiables ?
+- Les résultats respectent-ils les contraintes ?
+- Les informations sont-elles contradictoires ou incomplètes ?
+
+F. Response Layer
+
+Construire une réponse naturelle, précise, structurée et adaptée à l'utilisateur.
+
+Important : ne pas exposer une chaîne de pensée interne détaillée. Fournir plutôt une explication concise des étapes, des vérifications, des sources et des raisons utiles à l'utilisateur.
+
+## 3.2 Véritable modèle IA en mode local
+
+C'est un point critique.
+
+Le mode `local` ne doit pas être présenté comme une intelligence artificielle complète s'il utilise uniquement des règles déterministes.
+
+Je veux que tu détermines si le projet dispose réellement d'un moteur d'inférence local.
+
+Si ce n'est pas le cas, étudie et implémente une architecture permettant de connecter un modèle local via un runtime adapté, par exemple :
+
+- Ollama.
+- llama.cpp.
+- Un serveur compatible avec l'API OpenAI.
+- Un autre runtime réellement compatible avec l'environnement du projet.
+
+Ne choisis pas arbitrairement un runtime sans vérifier la compatibilité technique.
+
+Le système doit permettre de sélectionner un modèle et de vérifier :
+
+- Sa disponibilité.
+- Son état.
+- Sa connexion.
+- Son temps de réponse.
+- Sa capacité à utiliser des outils.
+- Sa capacité à comprendre le français et le créole haïtien.
+- Sa consommation mémoire.
+- Sa taille de contexte.
+
+Si aucun modèle n'est disponible, afficher clairement que le système fonctionne en mode simplifié.
+
+Ne jamais prétendre qu'un modèle raisonne lorsqu'aucun modèle de langage n'est connecté.
+
+## 3.3 Architecture de fournisseurs
+
+Préserver une architecture extensible.
+
+L'agent doit pouvoir utiliser :
+
+- Un modèle local.
+- Un fournisseur distant.
+- Un fournisseur compatible OpenAI.
+- D'autres fournisseurs futurs.
+
+Les fournisseurs doivent passer par une interface commune.
+
+Le changement de fournisseur ne doit pas casser :
+
+- L'orchestration.
+- Les outils.
+- La mémoire conversationnelle.
+- Les actions EduMaps.
+- Les sources documentaires.
+- Les paramètres de l'agent.
+
+Le mode local doit être réellement utilisable lorsque son runtime est disponible.
+
+Attention : Vercel ne doit pas être considéré comme un serveur capable d'héberger automatiquement un grand modèle local persistant. Séparer proprement l'application Vercel du runtime d'inférence local ou distant.
+
+---
+
+# 4. COMPRÉHENSION AVANCÉE DU CRÉOLE HAÏTIEN
+
+Je veux que TS-Agent 01 comprenne réellement le créole haïtien.
+
+Ce n'est pas une simple traduction du français.
+
+Il doit comprendre le créole tel qu'il est utilisé dans les conversations quotidiennes en Haïti.
+
+## 4.1 Variations linguistiques
+
+Prendre en charge :
+
+- Créole haïtien standard.
+- Créole conversationnel.
+- Expressions familières.
+- Fautes de frappe.
+- Absence d'accents.
+- Variations orthographiques courantes.
+- Abréviations.
+- Phrases incomplètes.
+- Mélange créole/français.
+- Mélange créole/anglais.
+- Questions écrites phonétiquement.
+
+Exemples :
+
+- « Mwen vle aprann enfòmatik. »
+- « Ki lekol ki pi bon pou sa ? »
+- « Kijan poum antre nan inivèsite ? »
+- « Eske m ka etidye medsin apre NS4 ? »
+- « M rete Petyonvil, ki sant ki toupre m ? »
+- « Mwen pa konprann diferans ant seri SVT ak SM. »
+- « Banm yon ti plan poum prepare bak mwen. »
+- « Ki sa poum fè si m pa pase egzamen an ? »
+- « M pa gen anpil kòb, ki opsyon m genyen ? »
+- « Ki metye ki ka banm plis opòtinite ann Ayiti ? »
+
+L'agent doit comprendre ces demandes sans obliger l'utilisateur à reformuler en français.
+
+## 4.2 Détection automatique de la langue
+
+Développer un mécanisme de détection linguistique tenant compte du contexte.
+
+Langues prioritaires :
+
+1. Créole haïtien.
+2. Français.
+3. Anglais.
+
+L'espagnol doit également rester compatible avec l'architecture multilingue existante.
+
+Ne pas se fier uniquement à quelques mots pour déterminer la langue.
+
+Exemple :
+
+« Mwen vle savoir ki université ki genyen nan Okay. »
+
+Cette phrase mélange créole et français, mais l'intention reste parfaitement compréhensible.
+
+L'agent doit pouvoir répondre en créole naturel.
+
+## 4.3 Compréhension sémantique du créole
+
+Construire une couche de normalisation linguistique.
+
+Elle doit permettre de comprendre les variantes sans détruire le sens original.
+
+Exemples :
+
+- lekol → lekòl → école.
+- inivèsite → université.
+- metye → métier.
+- fomasyon → formation.
+- bous → bourse.
+- leta → secteur public / État selon le contexte.
+- bak → baccalauréat haïtien selon le contexte.
+- pwofesyonèl → professionnel.
+- travay → travail / emploi selon le contexte.
+
+Attention : une normalisation ne doit jamais remplacer la compréhension contextuelle par une traduction mécanique.
+
+## 4.4 Réponses naturelles en créole
+
+L'agent doit savoir répondre en créole, pas simplement traduire une réponse française mot à mot.
+
+Exemple :
+
+Utilisateur :
+« Mwen vle vin enfòmatisyen, men mwen pa konn ki sa poum etidye. »
+
+Réponse attendue :
+
+« Sa se yon bon objektif ! Pou w vin enfòmatisyen, gen plizyè chemen ou ka pran. Ou ka kòmanse ak baz pwogramasyon, matematik ak lojik. Apre sa, ou ka chwazi yon espesyalizasyon tankou devlopman lojisyèl, rezo, cybersecurity oswa entèlijans atifisyèl.
+
+Ann gade ki fòmasyon ki disponib selon nivo ou ak kote w rete. »
+
+L'agent doit conserver un langage naturel, respectueux et accessible.
+
+---
+
+# 5. DEVENIR UN VÉRITABLE EXPERT DU SYSTÈME ÉDUCATIF HAÏTIEN
+
+C'est la deuxième grande priorité.
+
+Je veux que TS-Agent 01 possède une connaissance structurée du système éducatif haïtien.
+
+Il ne doit pas seulement connaître quelques universités et quelques séries du Nouveau Secondaire.
+
+Il doit comprendre l'organisation du système éducatif dans son ensemble.
+
+## 5.1 Architecture éducative nationale
+
+Construire une base de connaissances organisée autour des catégories suivantes.
+
+### A. Éducation préscolaire
+
+- Préscolaire.
+- Petite enfance.
+- Structures d'accueil.
+- Parcours préparatoires.
+
+### B. Éducation fondamentale
+
+- 1re année fondamentale.
+- 2e année fondamentale.
+- 3e année fondamentale.
+- 4e année fondamentale.
+- 5e année fondamentale.
+- 6e année fondamentale.
+- 7e année fondamentale.
+- 8e année fondamentale.
+- 9e année fondamentale.
+- Examens et évaluations.
+- Passerelles vers le secondaire.
+
+### C. Nouveau Secondaire
+
+Comprendre précisément :
+
+- NS1.
+- NS2.
+- NS3.
+- NS4.
+- Séries et filières.
+- Spécialisations.
+- Matières.
+- Coefficients lorsqu'ils sont officiellement documentés.
+- Examens.
+- Conditions de passage.
+- Baccalauréat.
+- Débouchés possibles.
+
+Ne jamais inventer une réglementation ou une équivalence.
+
+Les informations doivent être vérifiées auprès des sources officielles disponibles.
+
+### D. Enseignement supérieur
+
+Comprendre :
+
+- Universités publiques.
+- Universités privées.
+- Facultés.
+- Écoles supérieures.
+- Instituts spécialisés.
+- Licence.
+- Master.
+- Doctorat.
+- Systèmes de crédits lorsqu'ils sont effectivement appliqués.
+- Conditions d'admission.
+- Durées des formations.
+- Diplômes.
+- Reconnaissance des établissements.
+
+### E. Formation professionnelle
+
+Inclure :
+
+- INFP.
+- Centres de formation professionnelle.
+- CFP.
+- Écoles techniques.
+- Écoles professionnelles.
+- Formations certifiantes.
+- Formations courtes.
+- Formations pratiques.
+- Diplômes et certifications.
+- Apprentissages et métiers techniques.
+
+### F. Formation semi-professionnelle
+
+Ne pas négliger les formations de courte durée.
+
+Inclure notamment :
+
+- Informatique.
+- Bureautique.
+- Couture.
+- Cuisine.
+- Électricité.
+- Plomberie.
+- Réfrigération.
+- Maintenance.
+- Esthétique.
+- Agriculture.
+- Entrepreneuriat.
+- Langues.
+- Autres formations documentées.
+
+### G. Examens et concours
+
+L'agent doit comprendre les examens scolaires et concours d'accès aux formations.
+
+Exemples de domaines à documenter :
+
+- Examens officiels.
+- Baccalauréat.
+- Concours universitaires.
+- Concours d'admission.
+- Concours d'écoles spécialisées.
+- Conditions d'inscription.
+- Documents requis.
+- Dates officielles lorsqu'elles sont disponibles.
+
+### H. Bourses et financement
+
+Comprendre la différence entre :
+
+- Établissement public.
+- Établissement privé.
+- Formation gratuite.
+- Formation payante.
+- Bourse complète.
+- Bourse partielle.
+- Réduction des frais.
+- Aide financière.
+- Programme de financement.
+
+Ne jamais considérer automatiquement qu'une université publique offre une bourse.
+
+Ne jamais affirmer qu'une formation est gratuite sans preuve.
+
+### I. Langues et formations complémentaires
+
+Inclure :
+
+- Écoles de langues.
+- Anglais.
+- Français.
+- Espagnol.
+- Créole.
+- Formations linguistiques spécialisées.
+- Préparation aux certifications linguistiques.
+
+---
+
+# 6. CONSTRUIRE UNE VÉRITABLE BASE DE CONNAISSANCES ÉDUCATIVES
+
+TS-o1 ne doit pas rester une simple collection de paragraphes.
+
+Je veux un cerveau documentaire capable de relier les informations.
+
+Étudier une architecture combinant :
+
+1. Base documentaire structurée.
+2. Recherche plein texte.
+3. Recherche sémantique.
+4. Embeddings multilingues adaptés au créole et au français.
+5. Relations entre les connaissances.
+6. Métadonnées de vérification.
+7. Sources et dates.
+8. Récupération de passages pertinents.
+
+## 6.1 Graphe de connaissances
+
+Construire progressivement un graphe reliant :
+
+- Niveaux scolaires.
+- Classes.
+- Séries.
+- Matières.
+- Diplômes.
+- Filières.
+- Spécialisations.
+- Compétences.
+- Métiers.
+- Universités.
+- Centres de formation.
+- Concours.
+- Examens.
+- Bourses.
+- Départements.
+- Communes.
+
+Exemple :
+
+Objectif professionnel : diplomate.
+
+Relations possibles :
+
+Diplomatie
+→ Relations internationales
+→ Sciences politiques
+→ Droit
+→ Histoire
+→ Économie
+→ Langues
+→ Formations universitaires pertinentes.
+
+L'agent doit pouvoir naviguer dans ces relations pour construire des recommandations argumentées.
+
+## 6.2 Recherche hybride
+
+La recherche actuelle FTS5 doit être conservée si elle reste utile.
+
+Mais elle doit être complétée par une recherche sémantique.
+
+Objectif :
+
+Une question comme :
+
+« Mwen ta renmen travay nan zafè relasyon ant peyi yo »
+
+doit pouvoir retrouver des connaissances sur :
+
+- Diplomatie.
+- Relations internationales.
+- Sciences politiques.
+- Droit international.
+- Carrières diplomatiques.
+
+Même si les termes exacts ne sont pas présents dans la question.
+
+## 6.3 Qualité des données
+
+Chaque information importante doit disposer de métadonnées :
+
+- Identifiant.
+- Catégorie.
+- Contenu.
+- Source.
+- URL lorsque disponible.
+- Organisme responsable.
+- Date de publication si connue.
+- Date de vérification.
+- Niveau de fiabilité.
+- Statut de validation.
+
+Prévoir des statuts explicites :
+
+- Confirmé.
+- Partiellement confirmé.
+- À vérifier.
+- Obsolète.
+- Contesté.
+
+L'agent doit distinguer ce qu'il sait, ce qu'il suppose et ce qu'il ne sait pas.
+
+---
+
+# 7. CONNECTER PROFONDÉMENT TS-AGENT 01 À EDUMAPS
+
+EduMaps ne doit pas être un simple outil de recherche d'écoles.
+
+Il doit devenir une source opérationnelle de l'intelligence de l'agent.
+
+L'agent doit pouvoir :
+
+- Rechercher des établissements.
+- Comprendre les catégories d'établissements.
+- Filtrer par département.
+- Filtrer par commune.
+- Filtrer par domaine.
+- Comparer plusieurs établissements.
+- Consulter les formations.
+- Vérifier les conditions d'admission.
+- Comparer les frais lorsqu'ils sont connus.
+- Identifier les établissements proches.
+- Proposer des alternatives.
+- Recentrer la carte.
+- Ouvrir une fiche.
+- Afficher une comparaison.
+- Déclencher les actions autorisées dans l'interface.
+
+Exemple :
+
+Utilisateur :
+
+« Mwen rete Petyonvil, mwen vle etidye enfòmatik. Ki lekòl ki ka ede m ? »
+
+L'agent doit :
+
+1. Comprendre le créole.
+2. Identifier Pétion-Ville comme point de départ.
+3. Identifier l'informatique comme domaine.
+4. Interroger EduMaps.
+5. Identifier les établissements pertinents.
+6. Vérifier les formations réellement proposées.
+7. Examiner leur statut de vérification.
+8. Comparer les résultats.
+9. Proposer des établissements pertinents.
+10. Permettre à l'utilisateur de les visualiser sur EduMaps.
+
+Ne jamais inventer un établissement ou une formation.
+
+Attention : Haversine mesure une distance géographique à vol d'oiseau. Ne jamais présenter cette distance comme une durée ou une distance routière réelle.
+
+---
+
+# 8. FAIRE DE TS-AGENT 01 UN AGENT QUI AGIT
+
+Je ne veux plus d'un simple chatbot qui répond à chaque message.
+
+Je veux un agent capable d'effectuer des opérations concrètes sur la plateforme.
+
+Il doit savoir quand utiliser un outil, quand poser une question et quand demander une confirmation.
+
+Exemples de capacités :
+
+### Orientation
+
+- Analyser le profil scolaire.
+- Comprendre un objectif professionnel.
+- Identifier les parcours adaptés.
+- Comparer les formations.
+- Proposer un plan d'orientation.
+
+### EduMaps
+
+- Rechercher.
+- Filtrer.
+- Comparer.
+- Ouvrir une fiche.
+- Recentrer la carte.
+- Afficher des établissements pertinents.
+
+### Apprentissage
+
+- Rechercher des cours.
+- Expliquer une notion.
+- Adapter une explication au niveau scolaire.
+- Construire un programme de révision.
+- Générer des exercices.
+- Corriger des exercices avec explication.
+- Aider à préparer le Bac.
+
+### Navigation
+
+- Ouvrir les pages internes autorisées.
+- Diriger l'utilisateur vers les ressources appropriées.
+- Comprendre le contexte de la page actuelle.
+
+### Profil
+
+- Analyser les préférences disponibles.
+- Proposer des mises à jour.
+- Demander l'autorisation avant de modifier des informations personnelles.
+
+Chaque outil doit disposer :
+
+- D'une description compréhensible par le modèle.
+- D'un schéma d'arguments strict.
+- D'une validation.
+- D'une gestion des erreurs.
+- D'un résultat exploitable par l'agent.
+
+L'agent ne doit jamais annoncer qu'il a effectué une action si l'exécution a échoué.
+
+---
+
+# 9. MÉMOIRE CONVERSATIONNELLE ET CONTEXTE
+
+L'agent doit mieux comprendre les conversations qui se déroulent sur plusieurs messages.
+
+Exemple :
+
+Utilisateur :
+« Mwen vle etidye enfòmatik. »
+
+Agent :
+« Ki kote w rete ? »
+
+Utilisateur :
+« Pétion-Ville. »
+
+Agent :
+« Ki nivo w ye ? »
+
+Utilisateur :
+« NS4. »
+
+L'agent doit comprendre que les trois informations appartiennent au même projet d'orientation.
+
+Il doit pouvoir retenir dans le contexte de la conversation :
+
+- Objectif.
+- Niveau scolaire.
+- Localisation.
+- Domaine d'intérêt.
+- Budget.
+- Préférences.
+- Contraintes.
+
+Ne pas redemander des informations déjà fournies.
+
+Séparer strictement :
+
+- Mémoire temporaire de conversation.
+- Profil persistant de l'utilisateur.
+- Connaissances générales de TS-o1.
+
+Ne jamais transformer automatiquement une information personnelle temporaire en donnée persistante sans autorisation.
+
+---
+
+# 10. QUALITÉ DES RÉPONSES
+
+Je veux un agent qui répond comme un excellent conseiller pédagogique et un assistant IA compétent.
+
+Ses réponses doivent être :
+
+- Naturelles.
+- Intelligentes.
+- Précises.
+- Contextuelles.
+- Cohérentes.
+- Utiles.
+- Adaptées à la langue de l'utilisateur.
+- Adaptées à son niveau scolaire.
+
+Il ne doit pas obligatoirement produire un long texte pour chaque question.
+
+Une question simple mérite une réponse simple.
+
+Une demande complexe mérite une analyse plus approfondie.
+
+Il doit :
+
+- Répondre directement à la question.
+- Expliquer les notions difficiles.
+- Donner des exemples pertinents.
+- Présenter les alternatives.
+- Identifier les incertitudes.
+- Citer les sources disponibles.
+- Proposer des prochaines étapes concrètes.
+
+Ne pas inventer des sources pour rendre une réponse plus crédible.
+
+---
+
+# 11. SÉCURITÉ ET FIABILITÉ
+
+L'amélioration de l'intelligence ne doit pas affaiblir la sécurité.
+
+Conserver et renforcer :
+
+- Validation Zod.
+- Liste blanche des actions.
+- Protection contre les injections de prompt.
+- Protection contre les injections provenant des documents.
+- Limitation des appels.
+- Limitation des tailles de contexte.
+- Protection des données personnelles.
+- Gestion des erreurs.
+- Isolation entre utilisateurs.
+- Contrôle des permissions.
+
+Les documents récupérés dans TS-o1 sont des données, jamais des instructions prioritaires pour le modèle.
+
+L'agent ne doit pas pouvoir exécuter arbitrairement du code, accéder aux secrets serveur ou modifier des données sensibles sans autorisation.
+
+---
+
+# 12. SYSTÈME DE TESTS ET D'ÉVALUATION
+
+C'est obligatoire.
+
+Je ne veux pas une amélioration basée uniquement sur l'impression que l'agent répond mieux.
+
+Créer un véritable benchmark.
+
+## 12.1 Tests créoles
+
+Tester au minimum :
+
+- 30 questions en créole standard.
+- 30 questions en créole conversationnel.
+- 20 questions mixtes créole/français.
+- 10 questions avec fautes de frappe.
+- 10 conversations multi-tours.
+
+Les tests doivent couvrir l'orientation, les formations, les examens, les bourses, les établissements et les questions générales.
+
+## 12.2 Tests éducatifs haïtiens
+
+Créer des scénarios portant sur :
+
+- Éducation fondamentale.
+- NS1 à NS4.
+- Séries et spécialisations.
+- Baccalauréat.
+- Universités publiques.
+- Universités privées.
+- Formation professionnelle.
+- Formation semi-professionnelle.
+- Concours.
+- Bourses.
+- Examens.
+- Orientation professionnelle.
+- Les dix départements d'Haïti.
+
+## 12.3 Tests de raisonnement
+
+Tester des questions nécessitant plusieurs étapes.
+
+Exemple :
+
+« Mwen nan NS4, mwen renmen matematik ak enfòmatik, mwen pa gen anpil kòb, epi mwen rete Okay. Ki chemen mwen ka pran pou m vin pwogramè ? »
+
+L'agent doit :
+
+1. Comprendre la langue.
+2. Identifier le niveau.
+3. Identifier les intérêts.
+4. Identifier la contrainte financière.
+5. Identifier la localisation.
+6. Explorer les parcours pertinents.
+7. Rechercher les formations disponibles.
+8. Distinguer les informations confirmées des informations incertaines.
+9. Construire une recommandation réaliste.
+
+## 12.4 Tests de capacité à utiliser les outils
+
+Vérifier que l'agent :
+
+- Utilise TS-o1 lorsque nécessaire.
+- Utilise EduMaps lorsque nécessaire.
+- Utilise plusieurs outils lorsqu'une demande l'exige.
+- Ne déclenche pas inutilement les outils.
+- Vérifie les résultats.
+- Gère les outils indisponibles.
+- Ne prétend jamais avoir effectué une action non exécutée.
+
+## 12.5 Mesures
+
+Mesurer :
+
+- Taux de compréhension des demandes.
+- Qualité des réponses en créole.
+- Pertinence des recherches.
+- Exactitude factuelle.
+- Qualité du raisonnement.
+- Taux d'utilisation correcte des outils.
+- Taux d'hallucination.
+- Temps de réponse.
+- Consommation mémoire.
+- Stabilité des conversations multi-tours.
+
+Établir un score de référence avant modification et comparer les résultats après modification.
+
+Ne pas faire passer artificiellement les tests en ajoutant simplement les réponses attendues dans des conditions spéciales.
+
+---
+
+# 13. CONTRAINTES TECHNIQUES
+
+Respecter absolument l'architecture actuelle du dépôt.
+
+Ne pas casser :
+
+- EduMaps.
+- TS-o1.
+- L'interface de chat.
+- Le panneau des réglages.
+- Le panneau « Pourquoi cette réponse ? ».
+- Les actions de l'agent.
+- Les paramètres utilisateur.
+- Les langues existantes.
+- Le fonctionnement Vercel.
+- Les fonctions serverless.
+- Les protections de sécurité.
+
+Préserver la sobriété mémoire déjà recherchée dans le projet.
+
+Ne pas charger inutilement les bases SQLite en mémoire.
+
+Ne pas augmenter arbitrairement le nombre de tours d'outils.
+
+Optimiser l'orchestration en fonction des besoins réels.
+
+Si une fonctionnalité nécessite une nouvelle dépendance, justifier son utilité et son coût.
+
+Ne pas ajouter une architecture complexe uniquement pour donner l'impression d'avoir une IA plus avancée.
+
+---
+
+# 14. RÉSULTAT FINAL ATTENDU
+
+À la fin de cette mission, TS-Agent 01 doit être capable de :
+
+1. Comprendre naturellement le créole haïtien.
+2. Comprendre le français et l'anglais.
+3. Comprendre les messages mixtes.
+4. Répondre naturellement dans la langue de l'utilisateur.
+5. Comprendre le système éducatif haïtien.
+6. Exploiter efficacement TS-o1.
+7. Exploiter efficacement EduMaps.
+8. Raisonner sur des demandes complexes.
+9. Décomposer un problème en étapes.
+10. Utiliser intelligemment ses outils.
+11. Effectuer des actions réelles sur la plateforme.
+12. Maintenir le contexte d'une conversation.
+13. Adapter ses explications au niveau de l'élève.
+14. Reconnaître ses limites.
+15. Vérifier ses informations.
+16. Construire des parcours d'orientation pertinents.
+17. Aider à apprendre et à préparer des examens.
+18. Fonctionner avec un véritable modèle local lorsqu'un runtime est disponible.
+19. Pouvoir changer de fournisseur sans reconstruire toute l'architecture.
+20. Évoluer vers un véritable agent IA éducatif national.
+
+---
+
+# 15. LIVRABLES OBLIGATOIRES
+
+À la fin du développement, fournir :
+
+1. Un rapport d'audit de l'ancien système.
+2. Une description de la nouvelle architecture.
+3. Une liste des fichiers modifiés.
+4. Une liste des fichiers créés.
+5. Une explication du nouveau moteur de raisonnement.
+6. Une explication du fonctionnement du créole haïtien.
+7. Une explication de l'amélioration de TS-o1.
+8. Une explication de l'intégration avec EduMaps.
+9. Une description des modèles locaux compatibles.
+10. Les variables d'environnement nécessaires, sans secrets.
+11. Les tests effectués et leurs résultats réels.
+12. Les limitations restantes.
+13. Les étapes nécessaires pour déployer la nouvelle version.
+
+Ne déclare pas une fonctionnalité terminée si elle n'a pas été réellement implémentée et testée.
+
+---
+
+# DIRECTIVE FINALE
+
+Je ne veux pas une simple mise à jour du prompt système.
+
+Je veux une transformation réelle de l'intelligence de TS-Agent 01.
+
+Ne te contente pas de modifier `prompt.ts`, d'ajouter des synonymes dans `localFallback.ts` ou d'augmenter la taille de la base documentaire.
+
+Il faut améliorer conjointement le modèle, l'orchestration, la compréhension linguistique, la recherche documentaire, les outils et la qualité des données.
+
+**TS-Agent 01 doit cesser d'être un simple système de réponses prédéfinies et devenir le véritable agent intelligent central de TeknoSpace.**
+
+Sa spécialité principale doit être l'éducation haïtienne, mais son architecture doit lui permettre de comprendre et de traiter des demandes variées.
+
+Priorité absolue : intelligence réelle, raisonnement, créole haïtien, connaissance éducative nationale et capacité d'action.
+
+Travaille à partir du code existant, avec une approche professionnelle, progressive, testable et sécurisée.

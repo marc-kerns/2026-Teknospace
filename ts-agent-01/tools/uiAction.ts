@@ -22,6 +22,7 @@ export const UI_ACTION_TOOL_DEFINITION = {
           'map.fitBounds',
           'map.openCard',
           'map.compare',
+          'map.route',
           'ui.showResources',
           'ui.setPreference',
           'ui.navigate',
@@ -32,7 +33,7 @@ export const UI_ACTION_TOOL_DEFINITION = {
       payload: {
         type: 'object',
         description:
-          'Paramètres de l’action selon le type (ex. to pour ui.navigate, url/title pour ui.openWebPage, establishmentId pour map.openCard, query/department/categories pour map.setFilter, establishmentIds pour map.compare).',
+          'Paramètres de l’action selon le type (ex. to pour ui.navigate, url/title pour ui.openWebPage, establishmentId pour map.openCard, destinationId/destinationQuery/originLabel pour map.route, query/department/categories pour map.setFilter, establishmentIds pour map.compare).',
         properties: {
           query: { type: 'string', description: 'Mot-clé de filtre.' },
           categories: { type: 'array', items: { type: 'string' }, description: 'Catégories EduMaps.' },
@@ -42,6 +43,10 @@ export const UI_ACTION_TOOL_DEFINITION = {
           zoom: { type: 'number', description: 'Niveau de zoom carte.' },
           establishmentId: { type: 'string', description: 'Identifiant exact EduMaps.' },
           establishmentIds: { type: 'array', items: { type: 'string' }, description: 'Liste de 1 à 4 identifiants à comparer.' },
+          destinationId: { type: 'string', description: 'Identifiant EduMaps exact de la destination pour map.route.' },
+          destinationQuery: { type: 'string', description: 'Nom ou sigle de l’établissement destination pour map.route (ex. UNASMOH, ESIH).' },
+          originLabel: { type: 'string', description: 'Ville ou commune de départ pour map.route (ex. Delmas, Port-au-Prince, Les Cayes).' },
+          travelMode: { type: 'string', enum: ['driving', 'walking', 'cycling'], description: 'Mode de déplacement pour map.route.' },
           category: { type: 'string', description: 'Catégorie de ressource.' },
           tag: { type: 'string', description: 'Mot-clé ressource.' },
           tab: { type: 'string', enum: ['all', 'saved', 'cited'] },
@@ -95,6 +100,17 @@ export function runUiActionTool(
     return {
       accepted: false,
       reason: `Action refusée : ${checked.reason}`,
+    }
+  }
+
+  if (
+    checked.action.type === 'map.route' &&
+    !checked.action.payload.destinationId &&
+    !checked.action.payload.destinationQuery
+  ) {
+    return {
+      accepted: false,
+      reason: 'Action refusée : destinationId ou destinationQuery requis pour tracer un itinéraire EduMaps.',
     }
   }
 

@@ -1,4 +1,4 @@
-import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { Component, lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import {
   AlertCircle,
@@ -23,7 +23,7 @@ import { useApp } from '../context/AppContext'
 import { registerMapController } from '../agent-client/ActionDispatcher.ts'
 import { EDUMAPS_ESTABLISHMENTS } from '../data/edumaps/establishments'
 import { EDUMAPS_CATEGORIES } from '../data/edumaps/categories'
-import { HAITI_DEPARTMENTS, isWithinHaitiBounds } from '../data/edumaps/departments'
+import { HAITI_CITIES, HAITI_DEPARTMENTS, isWithinHaitiBounds } from '../data/edumaps/departments'
 import {
   getDistanceUnit,
   getEduMapsCompare,
@@ -46,6 +46,113 @@ function normalize(value) {
     .normalize('NFD')
     .replace(/[\u0300-\u036f]/g, '')
     .toLowerCase()
+}
+
+const CREOLE_CITY_ALIASES = {
+  potoprens: 'Port-au-Prince',
+  petyonvil: 'Pétion-Ville',
+  'petion ville': 'Pétion-Ville',
+  kafou: 'Carrefour',
+  kwadebouke: 'Croix-des-Bouquets',
+  leyogan: 'Léogâne',
+  tigwav: 'Petit-Goâve',
+  okap: 'Cap-Haïtien',
+  'kap ayisyen': 'Cap-Haïtien',
+  wanament: 'Ouanaminthe',
+  podpe: 'Port-de-Paix',
+  gonayiv: 'Gonaïves',
+  senmak: 'Saint-Marc',
+  ench: 'Hinche',
+  mibalè: 'Mirebalais',
+  mibale: 'Mirebalais',
+  okay: 'Les Cayes',
+  'o kay': 'Les Cayes',
+  jakmel: 'Jacmel',
+  jeremi: 'Jérémie',
+  miragwan: 'Miragoâne',
+}
+
+function resolveOriginPlace(rawLabel, fallbackCoords, fallbackLabel) {
+  const clean = String(rawLabel || '').trim()
+  if (!clean) return { coordinates: fallbackCoords, label: fallbackLabel }
+  const norm = normalize(clean).replace(/['’-]/g, ' ').replace(/\s+/g, ' ').trim()
+  const alias = CREOLE_CITY_ALIASES[norm] || clean
+  const normAlias = normalize(alias)
+
+  const city =
+    HAITI_CITIES.find((c) => normalize(c.name) === normAlias) ||
+    HAITI_CITIES.find((c) => normalize(c.name).includes(normAlias) || normAlias.includes(normalize(c.name)))
+  if (city) {
+    return { coordinates: city.coordinates, label: `${city.name} (${city.department})` }
+  }
+
+  const dept = HAITI_DEPARTMENTS.find(
+    (d) => normalize(d.name) === normAlias || normalize(d.capital) === normAlias,
+  )
+  if (dept) {
+    return { coordinates: dept.center, label: `${dept.capital} (${dept.name})` }
+  }
+
+  return { coordinates: fallbackCoords, label: clean }
+}
+
+function resolveEstablishmentTarget(idOrQuery, list) {
+  if (idOrQuery?.id) {
+    const byId = list.find((item) => item.id === idOrQuery.id)
+    if (byId) return byId
+  }
+  const q = normalize(idOrQuery?.query || '')
+  if (!q) return null
+  const exactShort = list.find((item) => normalize(item.shortName) === q)
+  if (exactShort) return exactShort
+  const partialName = list.find((item) => normalize(item.name).includes(q) || normalize(item.shortName).includes(q))
+  if (partialName) return partialName
+  const tokens = q.split(/\s+/).filter((t) => t.length >= 3)
+  if (tokens.length > 0) {
+    return (
+      list.find((item) => {
+        const hay = normalize(`${item.name} ${item.shortName} ${item.commune} ${(item.programs || []).join(' ')}`)
+        return tokens.every((t) => hay.includes(t))
+      }) || null
+    )
+  }
+  return null
+}
+
+function normalizeTravelMode(mode) {
+  if (mode === 'walking' || mode === 'foot') return 'foot'
+  if (mode === 'cycling' || mode === 'bike') return 'bike'
+  if (mode === 'moto') return 'moto'
+  return 'driving'
+}
+
+class CanvasErrorBoundary extends Component {
+  constructor(props) {
+    super(props)
+    this.state = { hasError: false }
+  }
+
+  static getDerivedStateFromError() {
+    return { hasError: true }
+  }
+
+  componentDidCatch(error) {
+    console.warn('[EduMaps canvas]', error?.message || error)
+  }
+
+  render() {
+    if (!this.state.hasError) return this.props.children
+    return (
+      <div className="flex h-full w-full flex-col items-center justify-center bg-bg px-6 text-center">
+        <p className="font-title text-base font-bold text-text">
+          La vue cartographique 3D n’a pas pu être initialisée sur ce navigateur.
+        </p>
+        <p className="mt-1 max-w-md text-xs text-muted">
+          Tu peux continuer à rechercher les établissements, consulter les fiches, comparer les formations et calculer des itinéraires depuis le panneau latéral.
+        </p>
+      </div>
+    )
+  }
 }
 
 export default function EduMaps() {
@@ -117,9 +224,51 @@ export default function EduMaps() {
   const selectedIdRef = useRef(null)
   selectedIdRef.current = selectedEstablishment?.id || null
 
-  // Restauration depuis un lien partagé (?school=... ou ?dest=...)
+  // Restauration depuis un lien partagé (?school=..., ?dest=..., ?from=..., ?q=..., ?dept=...)
   useEffect(() => {
     const schoolId = searchParams.get('school')
+    const destParam = searchParams.get('dest')
+    const fromParam = searchParams.get('from')
+    const queryParam = searchParams.get('q')
+    const deptParam = searchParams.get('dept')
+    const modeParam = searchParams.get('mode')
+
+    if (queryParam !== null && queryParam !== query) {
+      setQuery(queryParam)
+      setLeftTab('explore')
+      setLeftOpen(true)
+    }
+
+    if (deptParam) {
+      const dept = HAITI_DEPARTMENTS.find((d) => normalize(d.id) === normalize(deptParam))
+      if (dept) {
+        setSelectedDepartment(dept.id)
+        setTimeout(() => mapRef.current?.flyTo(dept.center, dept.zoom), 200)
+      }
+    }
+
+    if (fromParam) {
+      const resolvedOrigin = resolveOriginPlace(fromParam, [-72.3388, 18.5465], 'Port-au-Prince (Ouest)')
+      setOriginCoords(resolvedOrigin.coordinates)
+      setOriginLabel(resolvedOrigin.label)
+    }
+
+    if (modeParam && ['driving', 'walking', 'cycling', 'foot', 'bike', 'moto'].includes(modeParam)) {
+      setTravelMode(normalizeTravelMode(modeParam))
+    }
+
+    if (destParam) {
+      const destEst = resolveEstablishmentTarget({ id: destParam, query: destParam }, EDUMAPS_ESTABLISHMENTS)
+      if (destEst) {
+        setDestinationEst(destEst)
+        setSelectedEstablishment(destEst)
+        setLeftTab('directions')
+        setLeftOpen(true)
+        setMobileSheetOpen(true)
+        return
+      }
+    }
+
     if (schoolId && selectedIdRef.current !== schoolId) {
       const found = EDUMAPS_ESTABLISHMENTS.find((item) => item.id === schoolId)
       if (found) {
@@ -128,16 +277,18 @@ export default function EduMaps() {
         setTimeout(() => mapRef.current?.flyTo(found.coordinates, 15), 250)
       }
     }
-  }, [searchParams])
+  }, [searchParams]) // eslint-disable-line react-hooks/exhaustive-deps
 
   // Enregistrement auprès du dispatcher TS-Agent 01 pour piloter la carte (map.*)
   useEffect(() => {
     return registerMapController({
-      setFilter: (payload) => {
-        if (payload.query !== undefined) setQuery(payload.query)
-        if (payload.categories !== undefined) setSelectedCategories(payload.categories)
+      setFilter: (payload = {}) => {
+        if (payload.query !== undefined) setQuery(String(payload.query || ''))
+        if (payload.categories !== undefined) {
+          setSelectedCategories(Array.isArray(payload.categories) ? payload.categories : [])
+        }
         if (payload.department !== undefined) {
-          const deptVal = payload.department || 'all'
+          const deptVal = String(payload.department || 'all')
           setSelectedDepartment(deptVal)
           const dept = HAITI_DEPARTMENTS.find((d) => d.id.toLowerCase() === deptVal.toLowerCase())
           if (dept) mapRef.current?.flyTo(dept.center, dept.zoom)
@@ -148,21 +299,21 @@ export default function EduMaps() {
         setLeftTab('explore')
         setLeftOpen(true)
       },
-      fitBounds: (payload) => {
+      fitBounds: (payload = {}) => {
         if (payload.department) {
           const dept = HAITI_DEPARTMENTS.find(
-            (d) => d.id.toLowerCase() === payload.department.toLowerCase(),
+            (d) => d.id.toLowerCase() === String(payload.department).toLowerCase(),
           )
           if (dept) {
             mapRef.current?.flyTo(dept.center, payload.zoom || dept.zoom)
             return
           }
         }
-        if (payload.center) {
+        if (Array.isArray(payload.center) && payload.center.length >= 2) {
           mapRef.current?.flyTo(payload.center, payload.zoom || 13)
           return
         }
-        if (payload.bounds) {
+        if (Array.isArray(payload.bounds) && payload.bounds.length >= 4) {
           const [w, s, e, n] = payload.bounds
           mapRef.current?.fitRouteBounds([
             [w, s],
@@ -170,7 +321,7 @@ export default function EduMaps() {
           ])
         }
       },
-      openCard: ({ establishmentId }) => {
+      openCard: ({ establishmentId } = {}) => {
         const found = EDUMAPS_ESTABLISHMENTS.find((item) => item.id === establishmentId)
         if (found) {
           setSelectedEstablishment(found)
@@ -178,14 +329,53 @@ export default function EduMaps() {
           setTimeout(() => mapRef.current?.flyTo(found.coordinates, 15), 150)
         }
       },
-      compare: ({ establishmentIds }) => {
-        const validIds = establishmentIds
+      compare: ({ establishmentIds } = {}) => {
+        const ids = Array.isArray(establishmentIds) ? establishmentIds : []
+        const validIds = ids
           .filter((id) => EDUMAPS_ESTABLISHMENTS.some((item) => item.id === id))
           .slice(0, 4)
         if (validIds.length > 0) {
           setCompareIds(validIds)
           saveEduMapsCompare(validIds)
           setCompareModalOpen(true)
+        }
+      },
+      route: (payload = {}) => {
+        const target = resolveEstablishmentTarget(
+          { id: payload.destinationId, query: payload.destinationQuery },
+          EDUMAPS_ESTABLISHMENTS,
+        )
+        if (
+          Array.isArray(payload.originCoords) &&
+          payload.originCoords.length >= 2 &&
+          Number.isFinite(payload.originCoords[0]) &&
+          Number.isFinite(payload.originCoords[1])
+        ) {
+          setOriginCoords(payload.originCoords)
+          setOriginLabel(payload.originLabel || 'Point de départ choisi')
+        } else if (payload.originLabel) {
+          const resolvedOrigin = resolveOriginPlace(
+            payload.originLabel,
+            [-72.3388, 18.5465],
+            'Port-au-Prince (Ouest)',
+          )
+          setOriginCoords(resolvedOrigin.coordinates)
+          setOriginLabel(resolvedOrigin.label)
+        }
+        if (payload.travelMode) {
+          setTravelMode(normalizeTravelMode(payload.travelMode))
+        }
+        if (target) {
+          setDestinationEst(target)
+          setSelectedEstablishment(target)
+          setLeftTab('directions')
+          setLeftOpen(true)
+          setMobileSheetOpen(true)
+          setTimeout(() => mapRef.current?.flyTo(target.coordinates, 13.5), 180)
+        } else if (payload.destinationQuery) {
+          setQuery(String(payload.destinationQuery))
+          setLeftTab('directions')
+          setLeftOpen(true)
         }
       },
     })
@@ -516,35 +706,37 @@ export default function EduMaps() {
   return (
     <div className="relative h-full w-full overflow-hidden bg-bg">
       {/* === CARTE MAPLIBRE PLEIN ÉCRAN === */}
-      <EduMapsCanvas
-        ref={mapRef}
-        establishments={filteredEstablishments}
-        selectedEstablishment={selectedEstablishment}
-        onSelectEstablishment={handleSelectEstablishment}
-        basemap={basemap}
-        dark={isDark}
-        viewMode={viewMode}
-        reliefEnabled={reliefEnabled}
-        trafficEnabled={trafficEnabled}
-        routes={routes}
-        activeRouteIndex={activeRouteIndex}
-        onSelectRouteIndex={(idx) => {
-          setActiveRouteIndex(idx)
-          const r = routes[idx]
-          if (r?.geometry?.coordinates) mapRef.current?.fitRouteBounds(r.geometry.coordinates)
-        }}
-        routeOrigin={destinationEst ? originCoords : null}
-        routeDestination={destinationEst ? destinationEst.coordinates : null}
-        userLocation={userLocation}
-        pickingOriginOnMap={pickingOriginOnMap}
-        onPickOriginCoord={(coords) => {
-          setOriginCoords(coords)
-          setOriginLabel(`Point carte (${coords[1].toFixed(4)}, ${coords[0].toFixed(4)})`)
-          setPickingOriginOnMap(false)
-        }}
-        onCameraChange={setCamera}
-        activeNavStep={activeNavStep}
-      />
+      <CanvasErrorBoundary>
+        <EduMapsCanvas
+          ref={mapRef}
+          establishments={filteredEstablishments}
+          selectedEstablishment={selectedEstablishment}
+          onSelectEstablishment={handleSelectEstablishment}
+          basemap={basemap}
+          dark={isDark}
+          viewMode={viewMode}
+          reliefEnabled={reliefEnabled}
+          trafficEnabled={trafficEnabled}
+          routes={routes}
+          activeRouteIndex={activeRouteIndex}
+          onSelectRouteIndex={(idx) => {
+            setActiveRouteIndex(idx)
+            const r = routes[idx]
+            if (r?.geometry?.coordinates) mapRef.current?.fitRouteBounds(r.geometry.coordinates)
+          }}
+          routeOrigin={destinationEst ? originCoords : null}
+          routeDestination={destinationEst ? destinationEst.coordinates : null}
+          userLocation={userLocation}
+          pickingOriginOnMap={pickingOriginOnMap}
+          onPickOriginCoord={(coords) => {
+            setOriginCoords(coords)
+            setOriginLabel(`Point carte (${coords[1].toFixed(4)}, ${coords[0].toFixed(4)})`)
+            setPickingOriginOnMap(false)
+          }}
+          onCameraChange={setCamera}
+          activeNavStep={activeNavStep}
+        />
+      </CanvasErrorBoundary>
 
       {/* === MODE GUIDAGE ACTIF (HUD 3D) === */}
       {navigating && activeRoute && (
@@ -854,8 +1046,8 @@ export default function EduMaps() {
           >
             <Compass
               size={18}
-              style={{ transform: `rotate(${-camera.bearing}deg)` }}
-              className={Math.abs(camera.bearing) > 2 ? 'text-accent-strong' : ''}
+              style={{ transform: `rotate(${-(Number.isFinite(camera?.bearing) ? camera.bearing : 0)}deg)` }}
+              className={Math.abs(camera?.bearing || 0) > 2 ? 'text-accent-strong' : ''}
               aria-hidden="true"
             />
           </button>

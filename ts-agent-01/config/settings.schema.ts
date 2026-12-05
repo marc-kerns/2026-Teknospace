@@ -71,7 +71,7 @@ export const PouvoirsSettingsSchema = z.object({
 export const LimitesSettingsSchema = z.object({
   messagesMaxParSession: z.number().int().min(SETTINGS_BOUNDS.messagesMin).max(SETTINGS_BOUNDS.messagesMax),
   tokensMaxReponse: z.number().int().min(SETTINGS_BOUNDS.tokensMin).max(SETTINGS_BOUNDS.tokensMax),
-  modele: z.enum(['gemini-4-hydrogen', 'gemini-3.1-flash-lite', 'auto']),
+  modele: z.enum(['gemini-4-hydrogen', 'gemini-3.1-flash-lite', 'local-llm', 'auto']),
   maxPassages: z.number().int().min(SETTINGS_BOUNDS.maxPassagesMin).max(SETTINGS_BOUNDS.maxPassagesMax),
   maxCaracteresPassage: z
     .number()

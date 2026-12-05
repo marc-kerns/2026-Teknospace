@@ -169,15 +169,7 @@ export function buildSimplifiedAnswer(question, user) {
   if (mathSolved) {
     return {
       content: mathSolved.formatted,
-      sources: [
-        {
-          resourceId: null,
-          title: 'Moteur de calcul et logique TeknoSpace',
-          url: '/assistant',
-          verifiedAt: '2026-11-08',
-          kind: 'Calcul & raisonnement logique',
-        },
-      ],
+      sources: [],
       cited: [],
       simplified: true,
     }

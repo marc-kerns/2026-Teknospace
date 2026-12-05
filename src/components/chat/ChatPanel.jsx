@@ -1200,8 +1200,27 @@ export default function ChatPanel({
   )
 }
 
+function isEdupathResourceSource(source) {
+  if (!source) return false
+  if (source.kind === 'page' || source.kind === 'math_engine') return false
+  if (source.id) return true
+  if (source.url && /^https?:\/\//i.test(String(source.url).trim())) return true
+  const path = String(source.chemin || '').trim()
+  if (!path) return false
+  if (path === '/assistant' || /Moteur de calcul et logique/i.test(String(source.titre || ''))) return false
+  if (/\.(pdf|md|txt|docx?)$/i.test(path)) return true
+  if (path.startsWith('/ressources/') || path.startsWith('/filieres/series/')) return true
+  if (/^(education-haiti|bac|cours|documents|ressources)\//i.test(path)) return true
+  if (source.kind && ['pdf', 'document', 'resource', 'edumaps', 'filiere'].includes(source.kind)) return true
+  return false
+}
+
 function ChatMessage({ message, copied, onCopy, onSpeak, onRetry, onExecuteAction, onOpenWebPage, streaming }) {
   const isUser = message.role === 'user'
+  const verifiedResourceSources = useMemo(
+    () => (Array.isArray(message.sources) ? message.sources.filter(isEdupathResourceSource) : []),
+    [message.sources],
+  )
   if (isUser) {
     return (
       <div className="flex items-start justify-end gap-[8px] animate-fade-up">
@@ -1252,13 +1271,13 @@ function ChatMessage({ message, copied, onCopy, onSpeak, onRetry, onExecuteActio
             </div>
           )}
 
-          {message.sources?.length > 0 && (
+          {verifiedResourceSources.length > 0 && (
             <div className="mt-[10px] border-t border-line pt-[10px]">
               <p className="flex items-center gap-[6px] text-[11.5px] font-bold uppercase tracking-wider text-muted">
-                <Globe2 size={12} className="text-success" aria-hidden="true" /> Sources vérifiées ({message.sources.length})
+                <Globe2 size={12} className="text-success" aria-hidden="true" /> Sources vérifiées ({verifiedResourceSources.length})
               </p>
               <ul className="mt-[6px] space-y-[6px] text-[12px]">
-                {message.sources.map((source, idx) => (
+                {verifiedResourceSources.map((source, idx) => (
                   <li key={`${source.id || source.chemin || source.url || source.titre}-${idx}`} className="flex flex-wrap items-center gap-x-[6px] gap-y-[4px] break-words text-text-soft">
                     {source.id ? (
                       <Link to={`/edumaps?school=${encodeURIComponent(source.id)}`} className="font-semibold text-primary underline">
@@ -1288,7 +1307,7 @@ function ChatMessage({ message, copied, onCopy, onSpeak, onRetry, onExecuteActio
             </div>
           )}
 
-          {!message.pending && <WhyPanel meta={message.meta} sources={message.sources} />}
+          {!message.pending && <WhyPanel meta={message.meta} sources={verifiedResourceSources} />}
         </div>
 
         {!message.pending && (message.content || onRetry) && (

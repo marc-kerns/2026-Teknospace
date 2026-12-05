@@ -37,6 +37,26 @@ export interface AgentSourceItem {
   id?: string
   url?: string
   dateVerification?: string
+  kind?: 'document' | 'pdf' | 'resource' | 'edumaps' | 'filiere' | 'page'
+}
+
+export interface AgentReasoningSummary {
+  langueDetectee: string
+  langueReponse: 'fr' | 'kr'
+  langueMixte: boolean
+  intention: string
+  complexite: 'simple' | 'moderee' | 'multi_criteres'
+  etapesPlan: string[]
+  noeudsGraphe: string[]
+  contexteSession: {
+    domaine: string | null
+    niveau: string | null
+    localisation: string | null
+    departement: string | null
+    contraintes: string[]
+    heriteDeHistorique: boolean
+  }
+  verifications: string[]
 }
 
 export interface AgentMetaPayload {
@@ -44,6 +64,10 @@ export interface AgentMetaPayload {
   reglagesActifs: AgentSettings
   refus: boolean
   modeLocal?: boolean
+  modeSimplifie?: boolean
+  fournisseur?: string
+  modeleUtilise?: string
+  raisonnement?: AgentReasoningSummary
 }
 
 export interface AgentChatMessage {
@@ -202,13 +226,27 @@ export function useAgent(options: { pageContext?: AgentPageContext } = {}) {
   const [serverStatus, setServerStatus] = useState<{
     configured: boolean
     provider: string
+    simplifiedMode?: boolean
+    modelConfigured?: string | null
     localFallback: boolean
     maxMessageChars: number
+    localRuntime?: {
+      configured: boolean
+      available: boolean
+      status: string
+      protocol: string
+      model: string | null
+      latencyMs: number | null
+      memoryNote: string
+    } | null
   }>({
     configured: true,
     provider: 'gemini',
+    simplifiedMode: false,
+    modelConfigured: null,
     localFallback: true,
     maxMessageChars: 1200,
+    localRuntime: null,
   })
 
   const activeThread = useMemo(
@@ -239,8 +277,11 @@ export function useAgent(options: { pageContext?: AgentPageContext } = {}) {
           setServerStatus({
             configured: Boolean(data.configured),
             provider: String(data.provider || 'none'),
+            simplifiedMode: Boolean(data.simplifiedMode),
+            modelConfigured: typeof data.modelConfigured === 'string' ? data.modelConfigured : null,
             localFallback: data.localFallback !== false,
             maxMessageChars: Number(data.maxMessageChars) || 1200,
+            localRuntime: data.localRuntime || null,
           })
         }
       })
@@ -457,7 +498,10 @@ export function useAgent(options: { pageContext?: AgentPageContext } = {}) {
       const historyPayload = existingMessages
         .filter((m) => Boolean(m.content?.trim()) && !m.failed && !m.pending)
         .slice(-currentSettings.limites.maxMessagesHistorique)
-        .map((m) => ({ role: m.role, content: m.content }))
+        .map((m) => ({
+          role: m.role,
+          content: String(m.content || '').trim().slice(0, 2000),
+        }))
 
       const userTurnCount = existingMessages.filter((m) => m.role === 'user').length
       const nextAutoTitle = deriveThreadTitle(text)
@@ -528,10 +572,34 @@ export function useAgent(options: { pageContext?: AgentPageContext } = {}) {
         )
 
         if (validActions.length > 0) {
-          const isDirectNavigation = (a: AgentAction) =>
-            a.type === 'ui.navigate' || a.type === 'ui.showResources' || a.type === 'ui.openWebPage'
-          const immediateActions = validActions.filter(isDirectNavigation)
-          const confirmableActions = validActions.filter((a) => !isDirectNavigation(a))
+          const normUserPrompt = text
+            .normalize('NFD')
+            .replace(/[\u0300-\u036f]/g, '')
+            .toLowerCase()
+          const userAskedMapOrRoute =
+            /\b(edumaps|carte|kat|pakou|parcours|itineraire|trajet|wout|pou\s+m?\s*al|comment\s+aller)\b/.test(
+              normUserPrompt,
+            ) ||
+            (/\b(ouvre|ouvrir|ouve|ouvri|louvri|affiche|afiche|montre|va\s+sur|ale\s+sou)\b/.test(normUserPrompt) &&
+              validActions.some((a) => a.type.startsWith('map.')))
+
+          const hasMapAction = validActions.some((a) => a.type.startsWith('map.'))
+          const normalizedActions = hasMapAction
+            ? validActions.filter(
+                (a) => !(a.type === 'ui.navigate' && (a.payload.to === '/edumaps' || a.payload.to === '/carte')),
+              )
+            : validActions
+
+          const isImmediateAction = (a: AgentAction) =>
+            a.type === 'ui.navigate' ||
+            a.type === 'ui.showResources' ||
+            a.type === 'ui.openWebPage' ||
+            (a.type.startsWith('map.') &&
+              currentSettings.pouvoirs.peutModifierCarte &&
+              (!currentSettings.pouvoirs.confirmerAvantAction || userAskedMapOrRoute))
+
+          const immediateActions = normalizedActions.filter(isImmediateAction)
+          const confirmableActions = normalizedActions.filter((a) => !isImmediateAction(a))
 
           for (const action of immediateActions) {
             await executeAgentAction(action, dispatcherContext())

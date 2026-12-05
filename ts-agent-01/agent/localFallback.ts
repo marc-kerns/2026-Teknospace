@@ -1,13 +1,21 @@
 /**
  * [TSA:FICHIER] localFallback.ts
- * RÔLE      : Mode de secours local de TS-Agent 01 : interroge EduMaps et TS-o1 sur disque et rédige des réponses humaines, naturelles et fidèles aux sources.
- * MODIFIER SI : « je veux ajuster la détection d'intention locale ou rendre le ton encore plus naturel » → éditer runLocalFallbackAgent et les formateurs ci-dessous.
- * DÉPEND DE : ../actions/actionSchema.ts, ../config/settings.defaults.ts, ../tools/queryEdumaps.ts, ../tools/searchBrain.ts, ../tools/uiAction.ts, ./orchestrator.ts, ./prompt.ts
+ * RÔLE      : Mode simplifié local de TS-Agent 01 : s'appuie sur le moteur de raisonnement (NLU créole/mixte, mémoire multi-tours, Knowledge Graph), interroge EduMaps et TS-o1 sur disque et rédige des réponses naturelles et fidèles aux sources.
+ * MODIFIER SI : « je veux ajuster la détection d'intention locale, la comparaison EduMaps ou la rédaction FR/KR » → éditer ce fichier.
+ * DÉPEND DE : ../actions/actionSchema.ts, ../config/settings.defaults.ts, ../language/creoleNlu.ts, ../brain/knowledgeGraph.ts, ../tools/*, ./orchestrator.ts, ./prompt.ts, ./reasoning.ts
  */
 import { type AgentAction, isSafePublicWebUrl } from '../actions/actionSchema.ts'
-import { type AgentSettings, DEFAULT_SETTINGS } from '../config/settings.defaults.ts'
 import { type BrainPassage } from '../brain/search.ts'
-import { type EdumapsCandidate, type QueryEdumapsInput, queryEdumaps } from '../tools/queryEdumaps.ts'
+import { type AgentSettings, DEFAULT_SETTINGS } from '../config/settings.defaults.ts'
+import { CREOLE_CITIES, CREOLE_DEPARTMENTS, toAsciiLower } from '../language/creoleNlu.ts'
+import {
+  type CompareEdumapsResult,
+  compareEdumaps,
+  type EdumapsCandidate,
+  HAVERSINE_DISCLAIMER,
+  type QueryEdumapsInput,
+  queryEdumaps,
+} from '../tools/queryEdumaps.ts'
 import { runSearchBrainTool } from '../tools/searchBrain.ts'
 import { isSiteOverviewQuery, runSearchSiteTool, type SearchSiteResult } from '../tools/searchSite.ts'
 import { runUiActionTool } from '../tools/uiAction.ts'
@@ -22,6 +30,7 @@ import {
   isPureGreeting,
 } from './orchestrator.ts'
 import type { PromptPageContext, SanitizedStudentProfile } from './prompt.ts'
+import { buildVerifiedReasoningSummary, understandAndPlanRequest } from './reasoning.ts'
 
 export interface LocalFallbackInput {
   message: string
@@ -53,95 +62,74 @@ interface ConversationSignals {
   detectedLevel: string | null
 }
 
-// [TSA:EDIT-HERE] Liste des départements reconnus en français et créole.
-const DEPARTMENTS: Array<{ pattern: RegExp; value: string }> = [
-  { pattern: /\bgrand['’\s-]?anse\b/i, value: "Grand'Anse" },
-  { pattern: /\bnord[\s-]?est\b/i, value: 'Nord-Est' },
-  { pattern: /\bnord[\s-]?ouest\b/i, value: 'Nord-Ouest' },
-  { pattern: /\bsud[\s-]?est\b/i, value: 'Sud-Est' },
-  { pattern: /\bartibonite\b/i, value: 'Artibonite' },
-  { pattern: /\bcentre\b/i, value: 'Centre' },
-  { pattern: /\bnippes\b/i, value: 'Nippes' },
-  { pattern: /\bouest\b|\blwes\b/i, value: 'Ouest' },
-  { pattern: /\bnord\b|\bno\b/i, value: 'Nord' },
-  { pattern: /\bsud\b|\bsid\b/i, value: 'Sud' },
-]
-
-// [TSA:EDIT-HERE] Communes principales d'Haïti pour détecter un point de départ ou une ville ciblée.
-const KNOWN_CITIES: Array<{ pattern: RegExp; label: string }> = [
-  { pattern: /\bpetion[\s-]?ville\b/i, label: 'Pétion-Ville' },
-  { pattern: /\bport[\s-]?au[\s-]?prince\b|\bpap\b/i, label: 'Port-au-Prince' },
-  { pattern: /\bcap[\s-]?haitien\b|\bokap\b/i, label: 'Cap-Haïtien' },
-  { pattern: /\bcroix[\s-]?des[\s-]?bouquets\b/i, label: 'Croix-des-Bouquets' },
-  { pattern: /\bport[\s-]?de[\s-]?paix\b/i, label: 'Port-de-Paix' },
-  { pattern: /\bpetit[\s-]?goave\b/i, label: 'Petit-Goâve' },
-  { pattern: /\bfort[\s-]?liberte\b/i, label: 'Fort-Liberté' },
-  { pattern: /\bsaint[\s-]?marc\b/i, label: 'Saint-Marc' },
-  { pattern: /\bles\s+cayes\b|\bcayes\b|\bokay\b/i, label: 'Les Cayes' },
-  { pattern: /\bdelmas\b/i, label: 'Delmas' },
-  { pattern: /\bcarrefour\b/i, label: 'Carrefour' },
-  { pattern: /\btabarre\b/i, label: 'Tabarre' },
-  { pattern: /\bgonaives\b/i, label: 'Gonaïves' },
-  { pattern: /\bjacmel\b/i, label: 'Jacmel' },
-  { pattern: /\bjeremie\b/i, label: 'Jérémie' },
-  { pattern: /\bhinche\b/i, label: 'Hinche' },
-  { pattern: /\bmiragoane\b/i, label: 'Miragoâne' },
-  { pattern: /\bouanaminthe\b/i, label: 'Ouanaminthe' },
-  { pattern: /\bleogane\b/i, label: 'Léogâne' },
-  { pattern: /\bmirebalais\b/i, label: 'Mirebalais' },
-  { pattern: /\blimonade\b/i, label: 'Limonade' },
-  { pattern: /\bcamp[\s-]?perrin\b/i, label: 'Camp-Perrin' },
-  { pattern: /\banse[\s-]?a[\s-]?veau\b/i, label: 'Anse-à-Veau' },
-  { pattern: /\btrou[\s-]?du[\s-]?nord\b/i, label: 'Trou-du-Nord' },
-  { pattern: /\bsaint[\s-]?louis[\s-]?du[\s-]?nord\b/i, label: 'Saint-Louis-du-Nord' },
-  { pattern: /\baquin\b/i, label: 'Aquin' },
-  { pattern: /\blascahobas\b/i, label: 'Lascahobas' },
-]
-
-// [TSA:EDIT-HERE] Mots génériques ignorés lors de l'extraction d'un mot-clé de domaine pour EduMaps.
+// [TSA:EDIT-HERE] Mots génériques ignorés lors de l'extraction de domaine pour EduMaps.
 const QUERY_STOP_WORDS = new Set([
   'a', 'ai', 'aime', 'ak', 'aller', 'an', 'ans', 'annee', 'annees', 'apres', 'au', 'aucun', 'aussi', 'autre', 'autres', 'avec', 'avoir', 'bac',
-  'beaucoup', 'bidje', 'bon', 'bous', 'bourse', 'bourses', 'branche', 'branches', 'carte', 'ce', 'centre', 'centres',
+  'bak', 'bakaloreya', 'beaucoup', 'bidje', 'bon', 'bous', 'bourse', 'bourses', 'branche', 'branches', 'carte', 'ce', 'centre', 'centres',
   'ces', 'cette', 'chez', 'choisir', 'chwazi', 'classique', 'classiques', 'combien', 'comme', 'comment', 'concours', 'connais', 'connaitre', 'conseil',
-  'cout', 'coute', 'coutent', 'dans', 'date', 'de', 'departement', 'departements', 'depuis', 'des', 'detid', 'devenir', 'diferans', 'difference', 'dispense', 'dispensent', 'dites',
+  'cout', 'coute', 'coutent', 'dans', 'date', 'de', 'departement', 'departements', 'depatman', 'depuis', 'des', 'detid', 'devenir', 'diferans', 'diferan', 'difference', 'dispense', 'dispensent', 'dites',
   'donc', 'donne', 'du', 'ecole', 'ecoles', 'edikasyon', 'educatif', 'education', 'edumaps', 'en', 'entre', 'epi', 'est', 'et', 'etat', 'etatique', 'etablissement',
-  'etablissements', 'etid', 'etidye', 'etre', 'etudier', 'exact', 'exacte', 'existe', 'existent', 'expliquer', 'faire', 'faut', 'filiere',
-  'filieres', 'fomasyon', 'fondamental', 'fondamentale', 'fondamentaux', 'font', 'formation', 'formations', 'frais', 'gen', 'genyen', 'gratuit', 'gratuite',
-  'gwo', 'habite', 'haiti', 'haitien', 'haitienne', 'ayiti', 'hors', 'il', 'imaginaire', 'inivesite', 'inscription', 'jaime', 'jan',
-  'je', 'jouer', 'jour', 'jours', 'jwenn', 'ka', 'kat', 'ki', 'kote', 'kout', 'courte', 'courtes', 'la', 'le',
-  'lekol', 'les', 'leta', 'leur', 'limite', 'limitee', 'liste', 'lister', 'loin', 'l', 'lycee', 'lycees', 'ma', 'mais', 'me', 'mes', 'metier',
-  'metye', 'moi', 'mois', 'mon', 'montre', 'mwayen', 'mwen', 'nan', 'national', 'nationale', 'ne', 'niveau', 'nivo', 'ns1', 'ns2',
-  'ns3', 'ns4', 'nouveau', 'offre', 'offrent', 'ont', 'organisation', 'ou', 'opsyon', 'option', 'options', 'orientation', 'oryantasyon',
-  'oswa', 'pa', 'par', 'parle', 'pas', 'pays', 'perdu', 'petit', 'petite', 'peu', 'peur', 'peux', 'piste', 'pistes', 'plus', 'pou', 'pour',
-  'pourquoi', 'pres', 'prescolaire', 'prix', 'prive', 'privee', 'prives', 'privees', 'pro', 'professionnel', 'professionnelle', 'professionnels', 'professionnelles', 'programme', 'programmes', 'propose', 'proposent', 'public', 'publique', 'publiques', 'puis', 'pwofesyonel', 'qu', 'que', 'quel', 'quelle',
-  'quelles', 'quels', 'question', 'qui', 'quoi', 'region', 'regions', 'renmen', 'rete', 's', 'sa', 'sans', 'sant', 'savoir', 'se',
-  'secondaire', 'section', 'sections', 'segonde', 'semi', 'seri', 'serie', 'series', 'si', 'son', 'sont', 'sou', 'specialite', 'specialites', 'stress', 'stresse', 'suis', 'superieur', 'superieure', 'sur', 'systeme',
+  'etablissements', 'etid', 'etidye', 'etre', 'etudier', 'exact', 'exacte', 'existe', 'existent', 'expliquer', 'faire', 'faut', 'fe', 'filiere',
+  'filieres', 'fini', 'fomasyon', 'fondamental', 'fondamentale', 'fondamentaux', 'font', 'formation', 'formations', 'frais', 'gen', 'genyen', 'gratis', 'gratuit', 'gratuite',
+  'gwo', 'habite', 'habit', 'haiti', 'haitien', 'haitienne', 'ayiti', 'hors', 'il', 'imaginaire', 'imajine', 'inivesite', 'inivsite', 'inscription', 'jaime', 'jan',
+  'je', 'jouer', 'jour', 'jours', 'jwenn', 'ka', 'kab', 'kapab', 'kat', 'ki', 'kijan', 'koman', 'komye', 'konbyen', 'konpare', 'kote', 'kout', 'courte', 'courtes', 'la', 'le',
+  'lekol', 'les', 'leta', 'leur', 'limite', 'limitee', 'liste', 'lister', 'loin', 'l', 'lycee', 'lycees', 'lise', 'ma', 'mais', 'me', 'mes', 'metier',
+  'metye', 'moi', 'mois', 'mon', 'montre', 'moun', 'mwayen', 'mwen', 'nan', 'national', 'nationale', 'ne', 'niveau', 'nivo', 'ns1', 'ns2',
+  'ns3', 'ns4', 'nouveau', 'nouvo', 'offre', 'offrent', 'ont', 'organisation', 'ou', 'opsyon', 'option', 'options', 'orientation', 'oryantasyon',
+  'oswa', 'pa', 'par', 'parle', 'pas', 'pase', 'pays', 'peyi', 'perdu', 'petit', 'petite', 'peu', 'peur', 'peux', 'piste', 'pistes', 'plis', 'plus', 'pou', 'pouki', 'poukisa', 'poum', 'pour',
+  'pourquoi', 'pres', 'prescolaire', 'preskole', 'prix', 'prive', 'privee', 'prives', 'privees', 'pro', 'professionnel', 'professionnelle', 'professionnels', 'professionnelles', 'programme', 'programmes', 'propose', 'proposent', 'public', 'publique', 'publiques', 'piblik', 'puis', 'pwofesyonel', 'qu', 'que', 'quel', 'quelle',
+  'quelles', 'quels', 'question', 'qui', 'quoi', 'region', 'regions', 'renmen', 'rete', 's', 'sa', 'san', 'sans', 'sant', 'savoir', 'se',
+  'secondaire', 'section', 'sections', 'segonde', 'selman', 'semi', 'seri', 'serie', 'series', 'si', 'silvouple', 'son', 'sont', 'sou', 'specialite', 'specialites', 'stress', 'stresse', 'suis', 'superieur', 'superieure', 'sur', 'systeme',
   'tarif', 'technique', 'teknik', 'tellement', 'ti', 'tout', 'tres', 'trouve', 'trouvent', 'trouver', 'type', 'types', 'un', 'une', 'universite', 'universites',
-  'veut', 'veux', 'ville', 'vivre', 'vle', 'voie', 'voies', 'vont', 'vraiment', 'y', 'yo', 'yon', 'zone', 'decourage', 'ekonomik', 'etap', 'etape', 'explique',
-  'exercice', 'hesite', 'apprendre', 'apran', 'cour', 'cours', 'sujet', 'sujets', 'a-t-il', 'est-ce', 'quand', 'ou-est', 'existent-ils', 'existe-t-il',
-  'fait', 'fais', 'moi', 'toi', 'lui', 'nous', 'vous', 'eux', 'liste', 'lister', 'deux', 'trois', 'quatre', 'cinq', 'six', 'sept', 'huit', 'dix',
-  'alentour', 'alentours', 'environs', 'autour', 'proche', 'proches', 'voisin', 'voisines', 'secteur', 'coin',
-  'peut', 'pouvez', 'pouvons', 'voudrais', 'aimerais', 'souhaite', 'besoin', 'aide', 'aider', 'donner', 'propose', 'proposer', 'suggere', 'suggerer',
-  'cherche', 'chercher', 'indique', 'indiquer', 'precise', 'precis', 'precisement', 'meilleur', 'meilleurs', 'meilleure', 'meilleures',
-  'bon', 'bons', 'bonne', 'bonnes', 'quelque', 'quelques', 'plusieurs', 'certain', 'certains', 'certaine', 'certaines',
-  'compare', 'comparer', 'explication', 'detail', 'details', 'detaille', 'detaillee', 'complique', 'compliquee', 'complexe', 'comprendre', 'konprann',
-  'eske', 'pouki', 'koman', 'kijan', 'konbyen', 'svp', 'stp', 'sil', 'plait', 'kapab', 'fok', 'dwe', 'entrer', 'antre', 'reussir', 'echoue', 'echec',
-  'condition', 'conditions', 'dossier', 'dossiers', 'admission', 'admissions', 'critere', 'criteres', 'passerelle', 'passerelles', 'duree',
-  'statut', 'reconnaissance', 'coefficient', 'coefficients', 'matiere', 'matieres', 'svt', 'smp', 'ses', 'lla', 'sti', 'stt', 'stdr', 'stms',
-  '9e', 'af', 'cap', 'dt', 'bt', 'lmd', 'bachelier', 'bacheliers', 'eleve', 'eleves', 'etudiant', 'etudiants', 'diplome', 'diplomes',
-  'certificat', 'attestation', 'reprise', 'pieces', 'concours', 'help', 'mpce', 'gratuitement',
-  'elle', 'elles', 'celle', 'celles', 'celui', 'ceux', 'dont', 'dire', 'voir', 'venir', 'prendre',
-  'passer', 'rester', 'porter', 'suivre', 'demander', 'pouvoir', 'vouloir', 'devoir',
+  'veut', 'veux', 'ville', 'vivre', 'vle', 'voie', 'voies', 'vont', 'vraiment', 'y', 'yo', 'yon', 'zon', 'zone', 'decourage', 'ekonomik', 'etap', 'etape', 'explique',
+  'exercice', 'ekzesis', 'hesite', 'apprendre', 'apran', 'aprann', 'cour', 'cours', 'kou', 'sujet', 'sujets',
+  'fait', 'fais', 'toi', 'lui', 'nous', 'vous', 'eux', 'deux', 'de', 'trois', 'twa', 'quatre', 'cinq', 'senk', 'six', 'sept', 'huit', 'dix',
+  'alentour', 'alentours', 'environs', 'autour', 'proche', 'proches', 'voisin', 'voisines', 'secteur', 'coin', 'toupre',
+  'peut', 'pouvez', 'pouvons', 'voudrais', 'aimerais', 'souhaite', 'besoin', 'bezwen', 'aide', 'aider', 'ede', 'donner', 'proposer', 'suggere', 'suggerer',
+  'cherche', 'chercher', 'chache', 'cheche', 'indique', 'indiquer', 'precise', 'precis', 'precisement', 'meilleur', 'meilleurs', 'meilleure', 'meilleures',
+  'bons', 'bonne', 'bonnes', 'quelque', 'quelques', 'plusieurs', 'certain', 'certains', 'certaine', 'certaines',
+  'compare', 'comparer', 'explication', 'detail', 'details', 'detaille', 'detaillee', 'complique', 'compliquee', 'komplike', 'complexe', 'comprendre', 'konprann',
+  'eske', 'svp', 'stp', 'sil', 'plait', 'fok', 'dwe', 'entrer', 'antre', 'reussir', 'echoue', 'echwe', 'echec',
+  'condition', 'conditions', 'kondisyon', 'dossier', 'dossiers', 'dosye', 'admission', 'admissions', 'critere', 'criteres', 'passerelle', 'passerelles', 'duree',
+  'statut', 'reconnaissance', 'coefficient', 'coefficients', 'koyefisyan', 'matiere', 'matieres', 'matye', 'svt', 'smp', 'ses', 'lla', 'sti', 'stt', 'stdr', 'stms',
+  '9e', '9yem', '9em', 'nevyem', 'af', 'cap', 'dt', 'bt', 'lmd', 'bachelier', 'bacheliers', 'eleve', 'eleves', 'elev', 'etudiant', 'etudiants', 'diplome', 'diplomes',
+  'certificat', 'setifika', 'attestation', 'reprise', 'pieces', 'papye', 'help', 'mpce', 'gratuitement', 'disponib', 'egziste', 'fictif', 'fictive',
+  'elle', 'elles', 'celle', 'celles', 'celui', 'ceux', 'dont', 'dire', 'voir', 'venir', 'prendre', 'pran', 'ale', 'vin', 'vini',
+  'passer', 'rester', 'porter', 'suivre', 'demander', 'pouvoir', 'vouloir', 'devoir', 'kob', 'lajan', 'banm', 'kontinye', 'prepare', 'anbasad',
+  'want', 'study', 'in', 'the', 'what', 'which', 'how', 'please', 'can', 'and', 'for', 'with', 'near', 'to',
+  'ont', 'ayisyen', 'depi', 'rive', 'sistem', 'edikatif', 'oganize', 'organise', 'bel', 'travay', 'anpil',
 ])
 
+const KNOWN_SCHOOL_KEYWORDS: Array<{ pattern: RegExp; label: string }> = [
+  { pattern: /\besih\b/i, label: 'ESIH' },
+  { pattern: /\b(?:quisqueya|uniq)\b/i, label: 'Quisqueya' },
+  { pattern: /\bundh\b/i, label: 'UNDH' },
+  { pattern: /\bunitech\b/i, label: 'UNITECH' },
+  { pattern: /\bcanado\b/i, label: 'Canado' },
+  { pattern: /\binuka\b/i, label: 'INUKA' },
+  { pattern: /\bunifa\b/i, label: 'UNIFA' },
+  { pattern: /\bunasmoh\b/i, label: 'UNASMOH' },
+  { pattern: /\bcedi\b/i, label: 'CEDI' },
+  { pattern: /\bchcl\b/i, label: 'CHCL' },
+  { pattern: /\bupnch\b/i, label: 'UPNCH' },
+  { pattern: /\bupsac\b/i, label: 'UPSAC' },
+  { pattern: /\bupsej\b/i, label: 'UPSEJ' },
+  { pattern: /\bupag\b/i, label: 'UPAG' },
+  { pattern: /\bupc\b/i, label: 'UPC' },
+  { pattern: /\bupne\b/i, label: 'UPNE' },
+  { pattern: /\bupno\b/i, label: 'UPNO' },
+  { pattern: /\bupga\b/i, label: 'UPGA' },
+  { pattern: /\bupnip\b/i, label: 'UPNIP' },
+  { pattern: /\bfmp\b/i, label: 'FMP' },
+  { pattern: /\bfds\b/i, label: 'FDS' },
+  { pattern: /\bfdse\b/i, label: 'FDSE' },
+  { pattern: /\binaghei\b/i, label: 'INAGHEI' },
+  { pattern: /\bfamv\b/i, label: 'FAMV' },
+  { pattern: /\bueh\b/i, label: 'UEH' },
+]
+
 function normalize(text: string): string {
-  return String(text || '')
-    .normalize('NFD')
-    .replace(/[\u0300-\u036f]/g, '')
-    .toLowerCase()
-    .replace(/['’`]/g, ' ')
-    .replace(/\s+/g, ' ')
-    .trim()
+  return toAsciiLower(text)
 }
 
 function extractExplicitHttpUrl(text: string): string | null {
@@ -153,7 +141,7 @@ function extractExplicitHttpUrl(text: string): string | null {
 function detectOpenIntent(norm: string): boolean {
   const withoutNegatedMove = norm.replace(/\bsans\s+aller\s+a\b/g, ' ')
   return (
-    /\b(ouvre|ouvrir|ouve|louvri|affiche|afficher|afiche|montre|montrer|va\s+sur|va\s+a|aller\s+sur|aller\s+a|ale\s+sou|ale\s+nan|amene|emmene|dirige|redirige|accede|acceder|visite|visiter|lance|lancer|passe\s+sur|passe\s+a|mets|mettre|reviens|retourne|page\s+web|site\s+web|dans\s+le\s+site)\b/.test(
+    /\b(ouvre|ouvrir|ouve|ouvri|louvri|affiche|afficher|afiche|montre|montrer|va\s+sur|va\s+a|aller\s+sur|aller\s+a|ale\s+sou|ale\s+nan|amene|emmene|dirige|redirige|accede|acceder|visite|visiter|lance|lancer|passe\s+sur|passe\s+a|mets|mettre|reviens|retourne|page\s+web|site\s+web|dans\s+le\s+site)\b/.test(
       withoutNegatedMove,
     ) || /(?:^|\s)\/(?=[a-z])[a-z0-9/_-]*(?=\s|$|[.,!?])/i.test(withoutNegatedMove)
   )
@@ -164,68 +152,83 @@ function detectWebPageIntent(norm: string): boolean {
 }
 
 function detectSiteOrFiliereIntent(norm: string): boolean {
-  return /\b(teknospace|edupath|accueil|home|edumaps|carte|comparateur|evaluation|questionnaire|mes\s+documents|documents|mes\s+pistes|mon\s+parcours|tableau\s+de\s+bord|dashboard|confidentialite|avant\s+de\s+commencer|progression|bienvenue|connexion|login|aide|faq|assistant|chat|admin|profil|svt|smp|ses|lla|sti|stt|stdr|stms|pedagogique|tronc\s+commun|nouveau\s+secondaire|ancien\s+secondaire|rheto|philo|serie|series|filiere|filieres|menfp|ueh|mspp|quisqueya|uniq|undh|esih|ressources|catalogue)\b/.test(
+  return /\b(teknospace|edupath|accueil|home|edumaps|carte|comparateur|evaluation|questionnaire|mes\s+documents|documents|mes\s+pistes|mon\s+parcours|tableau\s+de\s+bord|dashboard|confidentialite|avant\s+de\s+commencer|progression|bienvenue|connexion|login|aide|faq|assistant|chat|admin|profil|svt|smp|ses|lla|sti|stt|stdr|stms|pedagogique|tronc\s+commun|nouveau\s+secondaire|nouvo\s+segonde|ancien\s+secondaire|ansyen\s+segonde|rheto|philo|serie|series|seri|filiere|filieres|menfp|ueh|mspp|quisqueya|uniq|undh|esih|ressources|catalogue)\b/.test(
     norm,
   )
 }
 
 function detectStudyIntent(norm: string): boolean {
-  return /\b(exercice|theoreme|pythagore|equation|formule|dissertation|chapitre|devoir|cours|chimie|physique|svt|biologie|philosophie|histoire|geometrie|algebre|mitose|optique|ph|calcul|derivee|integrale|math|maths|mathematiques)\b/.test(
+  return /\b(exercice|ekzesis|theoreme|teyorem|pythagore|pitago|equation|formule|fomil|dissertation|chapitre|devoir|cours|chimie|chimi|physique|fizik|svt|biologie|byoloji|philosophie|filozofi|histoire|istwa|geometrie|algebre|mitose|optique|ohm|ph|calcul|kalkil|derivee|integrale|math|maths|mathematiques|matematik)\b/.test(
     norm,
   )
 }
 
 function detectEducationSystemIntent(norm: string): boolean {
-  return /\b(education\s+nationale|systeme\s+educatif|menfp|bunexe|dde|infp|eni|efacap|upr|upnch|upne|upno|upag|upc|upsac|upsej|upga|upnip|edseg|edsec|edsej|chcl|semi[\s-]?professionnel(?:le)?s?|ecoles?\s+(?:classiques?|professionnelles?|fondamentales?|publiques?|privees?)|universites?\s+(?:publiques?|privees?|d\s*etat)|inivesite\s+leta|enseignement\s+(?:fondamental|secondaire|superieur|professionnel)|9e\s+af|9e\s+annee\s+fondamentale|reforme\s+bernard|passerelles?|echec\s+au\s+bac|10\s+departements|dix\s+departements)\b/.test(
+  return /\b(education\s+nationale|edikasyon\s+nasyonal|systeme\s+educatif|sistem\s+edikatif|menfp|bunexe|dde|infp|eni|efacap|upr|upnch|upne|upno|upag|upc|upsac|upsej|upga|upnip|edseg|edsec|edsej|chcl|semi[\s-]?(?:professionnel(?:le)?s?|pwofesyonel|pro)|ecoles?\s+(?:classiques?|professionnelles?|fondamentales?|publiques?|privees?)|universites?\s+(?:publiques?|privees?|d\s*etat)|inivesite\s+leta|enseignement\s+(?:fondamental|secondaire|superieur|professionnel)|9e\s+af|9e\s+annee|9yem|9em|nevyem|reforme\s+bernard|passerelles?|echec|echwe|pa\s+pase|10\s+departements|dix\s+departements|dosye|nskripsyon|enskripsyon|cyberclasse|kaw\s+academy|kou\s+gratis|cours\s+gratuits?|entenet|en\s+ligne)\b/.test(
+    norm,
+  )
+}
+
+function detectRouteIntent(norm: string): boolean {
+  return /\b(pakou|parcours|itineraire|trajet|wout|kiman|ki\s+wout|pou\s+m?\s*al|pou\s+ale|koman\s+(?:m\s+ka\s+)?al|comment\s+aller)\b/.test(
     norm,
   )
 }
 
 function detectOrientationIntent(norm: string): boolean {
-  return /\b(ecoles?|lekol|etablissements?|universites?|inivesite|facultes?|centres?|sant|formations?|fomasyon|metiers?|metye|diplomate|programmeurs?|developpeurs?|programmation|informatique|enfomatik|bureautique|couture|cuisine|patisserie|hotellerie|plomberie|menuiserie|electricite|mecanique|agronomie|architecture|droit|medecin|medecine|medsin|infirmier|infirmiere|enfirmye|avocat|ingenieur|ingenierie|genie|pharmacie|comptable|comptabilite|gestion|economie|etudier|etidye|apprendre|apran|budget|bidje|bourses?|bous|edumaps|carte|kat|filieres?|series?|seri|orientation|devenir|options?|pistes?|technique|professionnel(?:le)?s?|semi[\s-]?professionnel(?:le)?s?|classiques?|fondamental(?:e|es|aux)?|prescolaire|lycees?|infp|cfp|eni|efacap|upr|leta|sciences|syans)\b/.test(
+  return /\b(ecoles?|lekol|etablissements?|universites?|inivesite|facultes?|centres?|sant|formations?|fomasyon|metiers?|metye|diplomate|diplomasi|relasyon|programmeurs?|developpeurs?|programmation|pwogramasyon|informatique|enfomatik|enformatik|enformatisyen|enfomatisyen|bureautique|biwotik|couture|kouti|koud|cuisine|kwizin|patisserie|patisri|hotellerie|otelri|tourisme|touris|plomberie|plonbri|menuiserie|electricite|elektrisite|elektrik|kouran|solaire|sole|mecanique|mekanik|agronomie|agwonomi|agrikilti|plante|architecture|achitekti|droit|dwa|lwa|medecin|medecine|medsin|infirmier|infirmiere|enfirmye|enfimye|swanye|malad|lopital|avocat|avoka|ingenieur|ingenierie|enjenye|genie|jeni|pharmacie|famasi|comptable|comptabilite|kontab|kontablite|gestion|jesyon|biznis|economie|ekonomi|etudier|etidye|apprendre|apran|aprann|budget|bidje|kob|lajan|bourses?|bous|edumaps|carte|kat|filieres?|series?|seri|orientation|oryantasyon|devenir|options?|opsyon|pistes?|technique|teknik|professionnel(?:le)?s?|pwofesyonel|semi[\s-]?(?:professionnel(?:le)?s?|pwofesyonel|pro)|classiques?|fondamental(?:e|es|aux)?|prescolaire|preskole|lycees?|lise|infp|cfp|eni|efacap|upr|leta|sciences|syans|lang|langle|langues?|anglais|angle|franse|francais|espagnol|kode|odinate|esih|quisqueya|uniq|undh|unitech|canado|inuka|unifa|unasmoh|cedi|chcl|upnch|upsac|upsej|upag|upc|upne|upno|upga|upnip|fmp|fds|fdse|inaghei|famv|ueh)\b/.test(
     norm,
   )
 }
 
 function detectComplexQuestion(norm: string): boolean {
   const hasMultiClauses =
-    /[,;?]|\b(?:et\s+aussi|ainsi\s+que|par\s+ailleurs|en\s+plus|ou\s+bien|plutot\s+que)\b/.test(norm) &&
-    norm.length >= 55
+    /[,;?]|\b(?:et\s+aussi|ainsi\s+que|par\s+ailleurs|en\s+plus|ou\s+bien|plutot\s+que|epi|ak)\b/.test(norm) &&
+    norm.length >= 52
   const hasDeepTopic =
-    /\b(difference|diferans|compare|comparer|passerelle|echec|echoue|sans\s+bac|9e\s+af|apres\s+la\s+9e|admission|dossier|pieces|concours|bourse|bourses|help|mpce|coefficient|statut|lmd|cap|dt|bt|ancien\s+secondaire|nouveau\s+secondaire|comment\s+fonctionne|comment\s+choisir|comment\s+obtenir|comment\s+preparer|peut\s+on|est\s+ce\s+que|eske|que\s+faire)\b/.test(
+    /\b(difference|diferan|diferans|compare|comparer|konpare|passerelle|echec|echoue|echwe|pa\s+pase|sans\s+bac|9e\s+af|9yem|apres\s+la\s+9e|admission|dossier|dosye|pieces|concours|konkou|bourse|bourses|bous|help|mpce|coefficient|koyefisyan|statut|lmd|cap|dt|bt|ancien\s+secondaire|ansyen\s+segonde|nouveau\s+secondaire|nouvo\s+segonde|comment\s+fonctionne|comment\s+choisir|comment\s+obtenir|comment\s+preparer|peut\s+on|est\s+ce\s+que|eske|kijan|koman|pouki|que\s+faire|ki\s+sa\s+poum)\b/.test(
       norm,
     )
   return hasMultiClauses || hasDeepTopic
 }
 
 function extractRequestedCount(norm: string): number | null {
-  const rangeMatch = norm.match(/\b(\d{1,2})\s*(?:ou|a|-)\s*(\d{1,2})\s+(?:universites?|ecoles?|etablissements?|centres?|options?|pistes?|formations?|lycees?)\b/)
+  const rangeMatch = norm.match(
+    /\b(\d{1,2})\s*(?:ou|oswa|a|-)\s*(\d{1,2})\s+(?:universites?|inivesite|ecoles?|lekol|etablissements?|centres?|sant|options?|pistes?|formations?|lycees?)\b/,
+  )
   if (rangeMatch) {
     const hi = Number(rangeMatch[2])
     if (Number.isFinite(hi) && hi >= 1 && hi <= 10) return hi
   }
-  const singleMatch = norm.match(/\b(\d{1,2})\s+(?:universites?|ecoles?|etablissements?|centres?|options?|pistes?|formations?|lycees?)\b/)
+  const singleMatch = norm.match(
+    /\b(\d{1,2})\s+(?:universites?|inivesite|ecoles?|lekol|etablissements?|centres?|sant|options?|pistes?|formations?|lycees?)\b/,
+  )
   if (singleMatch) {
     const n = Number(singleMatch[1])
     if (Number.isFinite(n) && n >= 1 && n <= 10) return n
   }
-  const wordMap: Record<string, number> = { deux: 2, trois: 3, quatre: 4, cinq: 5 }
-  const wordMatch = norm.match(/\b(deux|trois|quatre|cinq)\s+(?:universites?|ecoles?|etablissements?|centres?|options?|pistes?|formations?|lycees?)\b/)
+  const wordMap: Record<string, number> = { deux: 2, de: 2, trois: 3, twa: 3, quatre: 4, kat: 4, cinq: 5, senk: 5 }
+  const wordMatch = norm.match(
+    /\b(deux|trois|twa|quatre|cinq|senk|de)\s+(?:universites?|inivesite|ecoles?|lekol|etablissements?|centres?|sant|options?|pistes?|formations?|lycees?)\b/,
+  )
   if (wordMatch) return wordMap[wordMatch[1]] || null
   return null
 }
 
 function analyzeSignals(norm: string, question: string): ConversationSignals {
-  const cityMatch = KNOWN_CITIES.find((c) => c.pattern.test(norm))
-  const levelMatch = norm.match(/\b(ns1|ns2|ns3|ns4|philo|rheto|terminale|bac|9e)\b/i)
+  const cityMatch = CREOLE_CITIES.find((c) => c.pattern.test(norm))
+  const levelMatch = norm.match(/\b(ns1|ns2|ns3|ns4|philo|rheto|terminale|bac|bak|9e|9yem|9em)\b/i)
   const noUniversity =
-    /\b(sans\s+(?:aller\s+a\s+l\s+|l\s+|faire\s+d\s+)?universite?s?|pas\s+d\s+universite?s?|hors\s+universite?s?|formation\s+courte|fomasyon\s+kout|centre\s+technique|sant\s+teknik|infp|cfp)\b/i.test(
+    /\b(sans\s+(?:aller\s+a\s+l\s+|l\s+|faire\s+d\s+)?universite?s?|pas\s+d\s+universite?s?|hors\s+universite?s?|san\s+(?:m\s+pa\s+)?(?:ale\s+)?(?:nan\s+|pase\s+\d+\s+an\s+nan\s+)?inivesite|formation\s+courte|fomasyon\s+kout|metye\s+rapid|centre\s+technique|sant\s+teknik|infp|cfp)\b/i.test(
       norm,
     )
-  const boursesExplicit = /\b(bourse|bourses|bous|gratuit|gratuitement|gratuite|sans\s+frais|leta|etatique|public|publique|publiques)\b/i.test(norm)
+  const boursesExplicit =
+    /\b(bourse|bourses|bous|gratuit|gratuitement|gratuite|gratis|sans\s+frais|leta|etatique|public|publique|publiques|piblik)\b/i.test(
+      norm,
+    )
   const lowBudget =
     boursesExplicit ||
-    /\b(petit\s+budget|ti\s+bidje|mwayen\s+ekonomik|budget\s+limite|tres\s+limite|pas\s+beaucoup\s+de\s+budget|pas\s+d\s+argent|moyens\s+limites)\b/i.test(
+    /\b(petit\s+budget|ti\s+bidje|mwayen\s+ekonomik|budget\s+limite|tres\s+limite|pas\s+beaucoup\s+de\s+budget|pas\s+d\s+argent|moyens\s+limites|pa\s+gen\s+(?:anpil\s+|gwo\s+)?(?:kob|lajan|mwayen)|san\s+(?:anpil\s+)?kob)\b/i.test(
       norm,
     )
 
@@ -233,52 +236,51 @@ function analyzeSignals(norm: string, question: string): ConversationSignals {
     isGreeting: isPureGreeting(question),
     isThanks: /\b(merci|mesi|top|super|genial|parfait|cool)\b/.test(norm),
     isHowAreYou: /\b(ca\s+va|comment\s+ca\s+va|comment\s+vas\s+tu|tu\s+vas\s+bien|koman\s+ou\s+ye|sak\s+pase)\b/.test(norm),
-    isWhoAreYou: /\b(qui\s+es\s+tu|tu\s+es\s+qui|comment\s+tu\s+t\s+appelles|ki\s+moun\s+ou\s+ye)\b/.test(norm),
+    isWhoAreYou: /\b(qui\s+es\s+tu|tu\s+es\s+qui|comment\s+tu\s+t\s+appelles|ki\s+moun\s+ou\s+ye|kiyes\s+ou\s+ye)\b/.test(norm),
     isFarewell: /\b(au\s+revoir|a\s+bientot|babay|na\s+we)\b/.test(norm),
-    isStressedOrLost: /\b(stresse|stress|peur|angoisse|perdu|hesite|decourage|panique|pa\s+konn\s+sa\s+pou\s+m\s+fe|komplike|difficile)\b/.test(
-      norm,
-    ),
+    isStressedOrLost:
+      /\b(stresse|stress|peur|pe|angoisse|perdu|hesite|decourage|panique|pa\s+konn\s+sa\s+pou\s+m\s+fe|tet\s+mwen\s+cho|komplike|difficile)\b/.test(
+        norm,
+      ),
     wantsShortPath: noUniversity,
     lowBudget,
     boursesExplicit,
-    asksDifference: /\b(difference|diferans|compare|comparer|entre)\b/.test(norm),
-    asksFollowUp: /^(oui|ouais|wi|d\s*accord|ok|vas\s*y|continue|dis\s*moi|eksplike|plis|plus\s+de\s+details|et\s+pour\b)/.test(
+    asksDifference: /\b(difference|diferan|diferans|compare|comparer|konpare|entre|ant)\b/.test(norm),
+    asksFollowUp: /^(oui|ouais|wi|d\s*accord|ok|vas\s*y|continue|dis\s*moi|eksplike|plis|plus\s+de\s+details|et\s+pour|et\s+nan|et\s+compare|ak)\b/.test(
       norm,
     ),
-    wantsZoneProximity: /\b(zone\s+de|dans\s+la\s+zone|alentours?|environs?|autour\s+de|pres\s+de|proche\s+de|pas\s+loin\s+de|bo\s+kote|toupre)\b/.test(
-      norm,
-    ),
+    wantsZoneProximity:
+      /\b(zone\s+de|dans\s+la\s+zone|nan\s+zon|nan\s+zone|alentours?|environs?|autour\s+de|pres\s+de|proche\s+de|pas\s+loin\s+de|bo\s+kote|toupre)\b/.test(
+        norm,
+      ),
     requestedCount: extractRequestedCount(norm),
     detectedCity: cityMatch?.label || null,
     detectedLevel: levelMatch ? levelMatch[1].toUpperCase() : null,
   }
 }
 
-function extractCityInfo(norm: string): { villeDepart?: string; commune?: string } {
-  for (const city of KNOWN_CITIES) {
-    const match = norm.match(city.pattern)
-    if (!match) continue
-    const idx = match.index ?? 0
-    const before = norm.slice(Math.max(0, idx - 32), idx)
-    if (/(je suis|j habite|depuis|mwen nan|mwen rete|depart)\b/.test(before)) {
-      return { villeDepart: city.label }
-    }
-    return { commune: city.label }
-  }
-  return {}
-}
-
 function extractDomaineTokens(norm: string): string[] {
-  const withoutCities = KNOWN_CITIES.reduce((acc, c) => acc.replace(c.pattern, ' '), norm)
-  const withoutDepts = DEPARTMENTS.reduce((acc, d) => acc.replace(d.pattern, ' '), withoutCities)
+  let clean = norm
+  for (const c of CREOLE_CITIES) clean = clean.replace(c.pattern, ' ')
+  for (const d of CREOLE_DEPARTMENTS) clean = clean.replace(d.pattern, ' ')
 
-  const rawTokens = withoutDepts
+  const rawTokens = clean
     .replace(/[^\p{L}\p{N}\s]/gu, ' ')
     .split(/\s+/)
     .map((t) => t.trim())
     .filter((t) => t.length >= 3 && !/^\d+$/.test(t) && !QUERY_STOP_WORDS.has(t))
 
-  return [...new Set(rawTokens)].slice(0, 5)
+  return [...new Set(rawTokens)].slice(0, 6)
+}
+
+function extractNamedSchools(norm: string): string[] {
+  const names: string[] = []
+  for (const entry of KNOWN_SCHOOL_KEYWORDS) {
+    if (entry.pattern.test(norm) && !names.includes(entry.label)) {
+      names.push(entry.label)
+    }
+  }
+  return names.slice(0, 4)
 }
 
 function buildHumanSmallTalk(
@@ -315,7 +317,7 @@ function buildHumanSmallTalk(
 
   if (signals.isStressedOrLost) {
     return isKr
-      ? 'Respire yon ti kras, sa toutafè nòmal pou w santi presyon oswa ezite devan tout chwa sa yo. Nou ka pran l etap pa etap ansanm : di m sa ki pi enkyete w la — yon matyè pou Bak la oswa chwa yon metye.'
+      ? 'Respire yon ti kras epi rete kalm, sa toutafè nòmal pou w santi presyon oswa ezite devan tout chwa sa yo. Nou ka pran l etap pa etap ansanm : di m sa ki pi enkyete w la — yon matyè pou Bak la oswa chwa yon metye.'
       : 'Prends une petite respiration : c’est tout à fait normal de se sentir un peu perdu ou sous pression devant le Bac et les choix d’orientation. On va débloquer ça ensemble tranquillement — dis-moi ce qui te préoccupe le plus en ce moment.'
   }
 
@@ -338,8 +340,8 @@ function formatHumanTutorResponse(
   if (signals.isStressedOrLost) {
     introParts.push(
       isKr
-        ? 'Pa dekouraje, nou pral gade sa trankilman ansanm.'
-        : 'Pas de panique, on va décortiquer ça calmement ensemble.',
+        ? 'Respire yon ti kras epi rete kalm : pa dekouraje, nou pral gade sa etap pa etap ansanm.'
+        : 'Pas de panique, respire un peu : on va décortiquer ça calmement étape par étape ensemble.',
     )
   }
 
@@ -380,7 +382,7 @@ function formatHumanTutorResponse(
   const selected = passages.slice(0, maxItems)
 
   let lead = isKr
-    ? 'Men enfòmasyon verifye ki soti nan baz konesans sou edikasyon ak kou an Ayiti :'
+    ? 'Men enfòmasyon verifye ki soti nan baz konesans TS-o1 sou edikasyon ak kou an Ayiti :'
     : 'Voici les repères essentiels tirés de notre base vérifiée sur l’éducation et les programmes en Haïti :'
 
   if (signals.asksDifference) {
@@ -395,6 +397,58 @@ function formatHumanTutorResponse(
     : 'Est-ce que ça t’éclaire déjà un peu mieux ? Dis-moi si tu veux explorer un département ou un type d’école en particulier.'
 
   return [...introParts, lead, body, followUp].join('\n\n')
+}
+
+function formatCompareEdumapsResponse(
+  result: CompareEdumapsResult,
+  settings: AgentSettings,
+): string {
+  const isKr = settings.ton.langue === 'kr'
+  const items = result.comparaison
+  const intro = isKr
+    ? `Men yon konparezon kòt a kòt pou **${items.length} etablisman** nan EduMaps (depi ${result.pointDepartUtilise.label}) :`
+    : `Voici une comparaison directe de **${items.length} établissements** dans EduMaps (depuis ${result.pointDepartUtilise.label}) :`
+
+  const rows = items.map((row) => {
+    const progs = row.formations.length > 0 ? row.formations.slice(0, 3).join(', ') : isKr ? 'pou konfime' : 'à confirmer'
+    const dist =
+      row.distanceKmVolOiseau !== null
+        ? isKr
+          ? `${row.distanceKmVolOiseau} km a vòl zwazo`
+          : `${row.distanceKmVolOiseau} km à vol d’oiseau`
+        : isKr
+          ? 'distans pou verifye'
+          : 'distance à vérifier'
+    const isUnknownFee = /^inconnu/i.test(row.frais)
+    const fee = isUnknownFee ? (isKr ? 'pou konfime dirèkteman' : 'à confirmer auprès de l’établissement') : row.frais
+    const statusLabel =
+      row.statutVerification === 'confirmed'
+        ? isKr
+          ? 'konfime'
+          : 'confirmé'
+        : row.statutVerification === 'partial'
+          ? isKr
+            ? 'pasyèl'
+            : 'partiel'
+          : isKr
+            ? 'pou verifye'
+            : 'à vérifier'
+
+    if (isKr) {
+      return `- **${row.nom}** (${row.localisation}, ${dist}, estati : ${statusLabel}) — Pwogram : ${progs} · Dire : ${row.duree} · Frè : ${fee}.`
+    }
+    return `- **${row.nom}** (${row.localisation}, ${dist}, statut : ${statusLabel}) — Programmes : ${progs} ; durée : ${row.duree} ; frais : ${fee}.`
+  })
+
+  const haversineNote = isKr
+    ? 'Remak distans : distans yo kalkile an liy dwat (a vòl zwazo, fòmil Haversine), sa pa reprezante distans sou wout ni tan trajè.'
+    : HAVERSINE_DISCLAIMER
+
+  const closing = isKr
+    ? 'Èske ou vle plis detay sou youn nan etablisman sa yo (kontak, admisyon oswa kat EduMaps) ?'
+    : 'Souhaites-tu approfondir la fiche de l’un de ces établissements (admission, site officiel ou localisation sur EduMaps) ?'
+
+  return [intro, rows.join('\n'), haversineNote, closing].join('\n\n')
 }
 
 function formatHumanEdumapsResponse(
@@ -416,7 +470,7 @@ function formatHumanEdumapsResponse(
   let intro = ''
   if (hasBrainAbove) {
     intro = isKr
-      ? `Anplis de sa, men **${items.length} etablisman** ki koresponn depi ${result.pointDepartUtilise.label} :`
+      ? `Anplis de sa, men **${items.length} etablisman** nan EduMaps depi ${result.pointDepartUtilise.label} :`
       : `Côté établissements concrets, voici aussi **${items.length} piste${items.length > 1 ? 's' : ''}** repérée${items.length > 1 ? 's' : ''} depuis ${result.pointDepartUtilise.label} :`
   } else if (signals.wantsZoneProximity && signals.detectedCity) {
     intro = isKr
@@ -428,7 +482,7 @@ function formatHumanEdumapsResponse(
       : `Vouloir te former de manière pratique et rapide sans passer par un long cursus universitaire est une approche très réaliste. Depuis ${result.pointDepartUtilise.label}, voici ${items.length} piste${items.length > 1 ? 's' : ''} concrète${items.length > 1 ? 's' : ''} dans EduMaps :`
   } else if (signals.lowBudget && signals.detectedCity) {
     intro = isKr
-      ? `Ou nan ${signals.detectedCity} epi w ap chèche yon bon chemen ki respekte yon ti bidjè — se trè byen pou w antisipe sa depi kounye a. Men sa m jwenn pou ou (depi ${result.pointDepartUtilise.label}) :`
+      ? `Ou nan ${signals.detectedCity} epi w ap chèche yon bon chemen ki respekte yon ti bidjè — se trè byen pou w antisipe sa depi kounye a. Men sa m jwenn pou ou nan EduMaps (depi ${result.pointDepartUtilise.label}) :`
       : `Préparer ton projet depuis ${signals.detectedCity} en faisant attention au budget, c’est exactement le bon réflexe. J’ai repéré ${result.totalCorrespondances} piste${result.totalCorrespondances > 1 ? 's' : ''} sérieuse${result.totalCorrespondances > 1 ? 's' : ''} pour toi (au départ de ${result.pointDepartUtilise.label}) :`
   } else if (signals.lowBudget) {
     intro = isKr
@@ -444,8 +498,8 @@ function formatHumanEdumapsResponse(
     const dist =
       est.distanceKm !== null
         ? isKr
-          ? `anviwon ${est.distanceKm} km`
-          : `à environ ${est.distanceKm} km`
+          ? `anviwon ${est.distanceKm} km a vòl zwazo`
+          : `à environ ${est.distanceKm} km à vol d’oiseau`
         : isKr
           ? 'distans pou verifye'
           : 'distance à vérifier'
@@ -473,20 +527,15 @@ function formatHumanEdumapsResponse(
     return `- **${est.nom}** à ${est.commune} (${est.departement}, ${dist}) — Formations : ${formations} ; ${fraisNote}.`
   })
 
+  const noteDist = isKr
+    ? '*(Distans yo kalkile an liy dwat — a vòl zwazo ak fòmil Haversine — non pa wout ni tan trajè.)*'
+    : `*(${HAVERSINE_DISCLAIMER})*`
+
   const closing = isKr
     ? 'Èske youn nan pis sa yo atire atansyon w, oswa ou vle nou gade nan yon lòt komin ?'
     : 'Est-ce qu’une de ces pistes te parle, ou tu préfères qu’on élargisse la recherche à une autre ville ou un autre domaine ?'
 
-  const parts = [intro, bullets.join('\n')]
-  if (result.avertissementDonneesManquantes && !items.some((i) => /^inconnu/i.test(String(i.frais || '')))) {
-    parts.push(
-      isKr
-        ? 'Ti konsèy pratik : kèk detay kontak oswa dat pa konplè nan fich la, donk toujou rele oswa pase wè yo anvan w deplase.'
-        : 'Petit conseil : certains détails pratiques ne sont pas renseignés dans la fiche, pense à confirmer avant de te déplacer.',
-    )
-  }
-  parts.push(closing)
-  return parts.join('\n\n')
+  return [intro, bullets.join('\n'), noteDist, closing].join('\n\n')
 }
 
 function formatSiteKnowledgeResponse(
@@ -535,20 +584,40 @@ function formatSiteKnowledgeResponse(
     const header = isKr
       ? 'Men enfòmasyon verifye sou seri Nouvo Segondè yo :'
       : 'Voici les informations vérifiées sur les séries du Nouveau Secondaire :'
-    const lines = siteRes.series.slice(0, 4).map((s) => {
-      const mats = s.matieresDominantes.length > 0 ? ` Matières clés : ${s.matieresDominantes.slice(0, 3).join(', ')}.` : ''
-      const deb = s.debouches.length > 0 ? ` Pistes : ${s.debouches.slice(0, 2).join(' ; ')}.` : ''
+    const lines = siteRes.series.slice(0, 5).map((s) => {
+      const mats =
+        s.matieresDominantes.length > 0
+          ? isKr
+            ? ` Matyè kle yo : ${s.matieresDominantes.slice(0, 3).join(', ')}.`
+            : ` Matières clés : ${s.matieresDominantes.slice(0, 3).join(', ')}.`
+          : ''
+      const deb =
+        s.debouches.length > 0
+          ? isKr
+            ? ` Debouche : ${s.debouches.slice(0, 2).join(' ; ')}.`
+            : ` Pistes : ${s.debouches.slice(0, 2).join(' ; ')}.`
+          : ''
       return `- **${s.sigle} — ${s.nom}** (${s.statut}) : ${s.signification}${mats}${deb}`
     })
     blocks.push([header, lines.join('\n')].join('\n\n'))
+    const keyInfoPages = siteRes.pages.filter(
+      (p) => (p.path === '/filieres/technologiques' || p.path === '/filieres/ancien-nouveau') && p.score >= 8,
+    )
+    if (keyInfoPages.length > 0) {
+      blocks.push(keyInfoPages.map((p) => `${p.title} (${p.path}) : ${p.summary}`).join('\n'))
+    }
     if (siteRes.series[0]?.vigilance) {
-      blocks.push(`À garder en tête : ${siteRes.series[0].vigilance}`)
+      blocks.push(
+        isKr
+          ? `Pou w sonje : ${siteRes.series[0].vigilance}`
+          : `À garder en tête : ${siteRes.series[0].vigilance}`,
+      )
     }
   }
 
   if (siteRes.resources.length > 0) {
     const header = isKr
-      ? 'Men resous ofisyèl ak lyen verifye ki nan katalòg la :'
+      ? 'Men resous ofisyèl ak lyen verifye ki nan katalòg TeknoSpace lan :'
       : 'Voici les ressources et liens officiels repérés dans le catalogue TeknoSpace :'
     const lines = siteRes.resources.slice(0, 4).map((r) => `- **${r.title}** : ${r.summary} (${r.url})`)
     blocks.push([header, lines.join('\n')].join('\n\n'))
@@ -570,16 +639,23 @@ function formatSiteKnowledgeResponse(
   return blocks.join('\n\n')
 }
 
-// [TSA:GUARD] [TSA:TOOL] Exécute TS-Agent 01 en mode local vérifié (zéro appel réseau, zéro invention, ton humain).
+// [TSA:GUARD] [TSA:TOOL] Exécute TS-Agent 01 en mode simplifié local vérifié (zéro appel réseau, zéro invention).
 export function runLocalFallbackAgent(input: LocalFallbackInput): AgentResponsePayload {
   const baseSettings = input.settings || DEFAULT_SETTINGS
   const question = String(input.message || '').trim()
-  const normRaw = normalize(question)
-  const looksKreyol = /\b(bonjou|bonswa|koman|mwen|bous\s+detid|fomasyon|lekol|ki\s+jan|kijan|jwenn|kote|ayiti|mesi\s+anpil|pou\s+m|konbyen|kalkile|divize\s+pa|rasin\s+kare|okare)\b/.test(
-    normRaw,
-  )
+  const isPureMath = isMathOrLogicQuery(question)
+
+  const understanding = understandAndPlanRequest({
+    message: question,
+    history: input.history,
+    settings: baseSettings,
+    profile: input.profile || null,
+    pageContext: input.pageContext,
+    isMathOrLogic: isPureMath,
+  })
+
   const settings: AgentSettings =
-    looksKreyol && baseSettings.ton.langue !== 'kr'
+    understanding.language.responseLanguage === 'kr' && baseSettings.ton.langue !== 'kr'
       ? { ...baseSettings, ton: { ...baseSettings.ton, langue: 'kr' } }
       : baseSettings
 
@@ -597,11 +673,20 @@ export function runLocalFallbackAgent(input: LocalFallbackInput): AgentResponseP
         reglagesActifs: settings,
         refus: true,
         modeLocal: true,
+        modeSimplifie: true,
+        fournisseur: 'deterministic-local',
+        raisonnement: buildVerifiedReasoningSummary({
+          understanding,
+          sourcesCount: 0,
+          edumapsCount: 0,
+          brainCount: 0,
+          refus: true,
+        }),
       },
     }
   }
 
-  // 1. Demande explicite avec URL http(s) fournie par l'élève (ouverture dans la visionneuse intégrée au site).
+  // 1. Demande explicite avec URL http(s) fournie par l'élève (visionneuse intégrée).
   const explicitUrl = extractExplicitHttpUrl(question)
   if (explicitUrl) {
     if (!isSafePublicWebUrl(explicitUrl)) {
@@ -617,6 +702,15 @@ export function runLocalFallbackAgent(input: LocalFallbackInput): AgentResponseP
           reglagesActifs: settings,
           refus: true,
           modeLocal: true,
+          modeSimplifie: true,
+          fournisseur: 'deterministic-local',
+          raisonnement: buildVerifiedReasoningSummary({
+            understanding,
+            sourcesCount: 0,
+            edumapsCount: 0,
+            brainCount: 0,
+            refus: true,
+          }),
         },
       }
     }
@@ -627,37 +721,54 @@ export function runLocalFallbackAgent(input: LocalFallbackInput): AgentResponseP
     )
     if (uiRes.accepted && uiRes.action) {
       collectedActions.push(uiRes.action)
-      collectedSources.push({ titre: hostname, url: explicitUrl })
+      collectedSources.push({ titre: hostname, url: explicitUrl, kind: 'resource' })
     }
     const actions = filterValidatedActions(collectedActions, settings)
+    const sources = deduplicateSources(collectedSources)
     return {
       texte:
         settings.ton.langue === 'kr'
           ? `Mwen louvri paj **${hostname}** dirèkteman andan TeknoSpace pou ou.`
           : `J’ouvre **${hostname}** directement dans la visionneuse intégrée de TeknoSpace !`,
       actions,
-      sources: deduplicateSources(collectedSources),
+      sources,
       meta: {
         outilsAppeles: ['ui_action'],
         reglagesActifs: settings,
         refus: false,
         modeLocal: true,
+        modeSimplifie: true,
+        fournisseur: 'deterministic-local',
+        raisonnement: buildVerifiedReasoningSummary({
+          understanding,
+          sourcesCount: sources.length,
+          edumapsCount: 0,
+          brainCount: 0,
+          refus: false,
+        }),
       },
     }
   }
 
-  let effectiveQuestion = question
+  const normRaw = understanding.nlu.asciiLower
   const signals = analyzeSignals(normRaw, question)
 
-  // Si l'élève envoie une réponse très courte de suivi (« oui », « plus de détails »), on réutilise son dernier message utilisateur.
-  if (signals.asksFollowUp && input.history?.length) {
+  let effectiveQuestion = understanding.plan.reconstructedQuery || question
+  if (signals.asksFollowUp && !understanding.session.carriedOverFromHistory && input.history?.length) {
     const prevUser = [...input.history].reverse().find((h) => h.role === 'user' && h.content.trim().length > 10)
     if (prevUser) {
       effectiveQuestion = `${prevUser.content} ${question}`
     }
   }
 
+  const hasUnknownEntitySignal = /\b(atlantis|imaginaire|imajine|ficti(?:f|ve)|poudlard|hogwarts|wakanda)\b/i.test(
+    normRaw,
+  )
+
+  const hasBacExamCue = /\b(bak|bac|baccalaureat|bakaloreya|egzamen|examen|reprise|echwe|echec)\b/i.test(normRaw)
   const rawDomainTokens = extractDomaineTokens(normRaw)
+  const wantsRoute = detectRouteIntent(normRaw)
+  const hasNamedSchool = extractNamedSchools(normRaw).length > 0
   const hasTopicIntent =
     detectStudyIntent(normRaw) ||
     detectOrientationIntent(normRaw) ||
@@ -665,13 +776,26 @@ export function runLocalFallbackAgent(input: LocalFallbackInput): AgentResponseP
     detectOpenIntent(normRaw) ||
     detectSiteOrFiliereIntent(normRaw) ||
     isSiteOverviewQuery(normRaw) ||
-    isMathOrLogicQuery(question)
-  const stressedWithoutConcreteTopic = signals.isStressedOrLost && rawDomainTokens.length === 0 && !detectStudyIntent(normRaw) && !isMathOrLogicQuery(question)
+    wantsRoute ||
+    hasNamedSchool ||
+    understanding.nlu.semanticConcepts.length > 0 ||
+    understanding.session.carriedOverFromHistory ||
+    hasBacExamCue ||
+    isPureMath
+
+  const stressedWithoutConcreteTopic =
+    signals.isStressedOrLost &&
+    rawDomainTokens.length === 0 &&
+    !detectStudyIntent(normRaw) &&
+    !hasBacExamCue &&
+    !isPureMath &&
+    !understanding.session.carriedOverFromHistory
 
   if (
     !signals.asksFollowUp &&
     (stressedWithoutConcreteTopic ||
-      (!hasTopicIntent && (signals.isGreeting || signals.isHowAreYou || signals.isWhoAreYou || signals.isFarewell)))
+      (!hasTopicIntent &&
+        (signals.isGreeting || signals.isThanks || signals.isHowAreYou || signals.isWhoAreYou || signals.isFarewell)))
   ) {
     return {
       texte: buildHumanSmallTalk(signals, settings, input.profile),
@@ -682,34 +806,61 @@ export function runLocalFallbackAgent(input: LocalFallbackInput): AgentResponseP
         reglagesActifs: settings,
         refus: false,
         modeLocal: true,
+        modeSimplifie: true,
+        fournisseur: 'deterministic-local',
+        raisonnement: buildVerifiedReasoningSummary({
+          understanding,
+          sourcesCount: 0,
+          edumapsCount: 0,
+          brainCount: 0,
+          refus: false,
+        }),
       },
     }
   }
 
   const norm = normalize(effectiveQuestion)
   const wantsOpen = detectOpenIntent(norm)
-  if (!wantsOpen) {
-    const wantsDirectAnswer = /\b(donne|montre|affiche).*(reponse|solution)\b/i.test(normRaw)
+
+  // 2. Moteur déterministe math & logique (aucune source artificielle "/assistant").
+  if (!wantsOpen && !hasUnknownEntitySignal) {
+    const wantsDirectAnswer = /\b(donne|montre|affiche|banm).*(reponse|solution|repons)\b/i.test(normRaw)
     const mathLogicSolved = solveMathLogic(effectiveQuestion, {
       language: settings.ton.langue,
       tutorMode: settings.ton.mode === 'tuteur' && !wantsDirectAnswer,
       nbHints: settings.ton.nbIndicesAvantSolution,
     })
     if (mathLogicSolved) {
+      let formattedMath = mathLogicSolved.formatted
+      if (
+        settings.ton.langue === 'kr' &&
+        !/\b(men|ak|yo|ou|mwen|pou|nan|rezilta|endis)\b/i.test(formattedMath)
+      ) {
+        formattedMath = `Men kalkil ak etap yo :\n\n${formattedMath}`
+      } else if (
+        settings.ton.langue === 'kr' &&
+        !/\b(mwen|ou|pou|nan|ak|gen|genyen|men|sa|yo|ki|kote)\b/i.test(formattedMath)
+      ) {
+        formattedMath = `Men rezolisyon an ak etap kle yo :\n\n${formattedMath}`
+      }
       return {
-        texte: mathLogicSolved.formatted,
+        texte: formattedMath,
         actions: [],
-        sources: [
-          {
-            titre: 'Moteur de calcul et logique TeknoSpace',
-            chemin: '/assistant',
-          },
-        ],
+        sources: [],
         meta: {
           outilsAppeles: ['solve_math_logic'],
           reglagesActifs: settings,
           refus: false,
           modeLocal: true,
+          modeSimplifie: true,
+          fournisseur: 'deterministic-local',
+          raisonnement: buildVerifiedReasoningSummary({
+            understanding,
+            sourcesCount: 0,
+            edumapsCount: 0,
+            brainCount: 0,
+            refus: false,
+          }),
         },
       }
     }
@@ -718,49 +869,94 @@ export function runLocalFallbackAgent(input: LocalFallbackInput): AgentResponseP
   const isStudy = detectStudyIntent(norm)
   const isEducationSystem = detectEducationSystemIntent(norm)
   const isComplex = detectComplexQuestion(norm)
-  const isOrientation = detectOrientationIntent(norm)
+  const isOrientation = detectOrientationIntent(norm) || understanding.nlu.semanticConcepts.length > 0
   const wantsWebPage = detectWebPageIntent(norm)
-  const wantsSiteOrFiliere = detectSiteOrFiliereIntent(norm) || isSiteOverviewQuery(norm)
+  const asksAboutSeriesExplicitly =
+    /\b(seri|serie|series|ns1|ns2|ns3|ns4|segonde|secondaire|nouvo|nouveau|ancien|ansyen|technologique|teknolojik)\b/.test(
+      norm,
+    )
+  const wantsSiteOrFiliere =
+    detectSiteOrFiliereIntent(norm) ||
+    isSiteOverviewQuery(norm) ||
+    (understanding.kg.recommendedSeries.length > 0 && asksAboutSeriesExplicitly)
+
+  // 3. Base de connaissances TS-o1 (sauf navigation pure ou demande stricte de liste N écoles par proximité)
+  const isStrictProximityCountQuery =
+    Boolean(signals.requestedCount && signals.wantsZoneProximity) &&
+    !isStudy &&
+    !isEducationSystem &&
+    !signals.boursesExplicit
 
   let brainPassages: BrainPassage[] = []
-  if ((isStudy || isEducationSystem || isComplex || !isOrientation) && !wantsOpen && !isSiteOverviewQuery(norm)) {
+  if (
+    !wantsOpen &&
+    !isSiteOverviewQuery(norm) &&
+    !isStrictProximityCountQuery &&
+    (isStudy ||
+      isEducationSystem ||
+      isComplex ||
+      !isOrientation ||
+      signals.boursesExplicit ||
+      signals.lowBudget ||
+      signals.wantsShortPath ||
+      signals.isStressedOrLost ||
+      understanding.kg.matchedNodes.length > 0)
+  ) {
     calledTools.add('search_brain')
     const brainRes = runSearchBrainTool({ query: effectiveQuestion }, settings, {
       dbPath: input.dbPaths?.brainDbPath,
     })
     brainPassages = brainRes.passages
     for (const p of brainPassages) {
+      const isPdf = Boolean(p.url && /\.pdf(?:$|\?)/i.test(p.url))
       collectedSources.push({
         titre: p.titre,
         chemin: p.chemin,
+        ...(p.url && isSafePublicWebUrl(p.url) ? { url: p.url } : {}),
         ...(p.dateVerification ? { dateVerification: p.dateVerification } : {}),
+        kind: isPdf ? 'pdf' : 'document',
       })
     }
   }
 
+  // 4. Atlas du site TeknoSpace (pages, filières du NS, ressources officielles)
   let siteResult: SearchSiteResult | null = null
   let primarySiteAction: AgentAction | null = null
 
-  if (wantsOpen || wantsSiteOrFiliere) {
+  if ((wantsOpen || wantsSiteOrFiliere) && !hasUnknownEntitySignal) {
     calledTools.add('search_site')
-    siteResult = runSearchSiteTool({ query: effectiveQuestion }, settings)
+    let siteQuery = effectiveQuestion
+    if (wantsOpen) {
+      siteQuery = siteQuery.replace(/\bkat\b/gi, 'carte').replace(/\blouvri|ouvri\b/gi, 'ouvrir')
+    } else if (
+      asksAboutSeriesExplicitly &&
+      understanding.kg.recommendedSeries.length > 0 &&
+      !/\b(svt|smp|ses|lla|sti|stt|stdr|stms|si)\b/i.test(norm)
+    ) {
+      siteQuery = `${siteQuery} ${understanding.kg.recommendedSeries.join(' ')}`
+    }
+
+    siteResult = runSearchSiteTool({ query: siteQuery }, settings)
 
     for (const page of siteResult.pages) {
-      collectedSources.push({ titre: page.title, chemin: page.path })
+      collectedSources.push({ titre: page.title, chemin: page.path, kind: 'page' })
     }
     for (const serie of siteResult.series) {
       collectedSources.push({
         titre: `${serie.sigle} — ${serie.nom}`,
         chemin: serie.route,
         dateVerification: serie.verifiedAt,
+        kind: 'filiere',
       })
     }
     for (const resource of siteResult.resources) {
+      const isPdf = Boolean(resource.url && /\.pdf(?:$|\?)/i.test(resource.url))
       collectedSources.push({
         titre: resource.title,
         chemin: resource.route,
         ...(resource.url && isSafePublicWebUrl(resource.url) ? { url: resource.url } : {}),
         dateVerification: resource.verifiedAt,
+        kind: isPdf ? 'pdf' : 'resource',
       })
     }
 
@@ -806,8 +1002,7 @@ export function runLocalFallbackAgent(input: LocalFallbackInput): AgentResponseP
         }
       } else if (siteResult.pages.length > 0) {
         calledTools.add('ui_action')
-        const targetPath = siteResult.pages[0].path
-        const uiRes = runUiActionTool({ type: 'ui.navigate', payload: { to: targetPath } }, settings)
+        const uiRes = runUiActionTool({ type: 'ui.navigate', payload: { to: siteResult.pages[0].path } }, settings)
         if (uiRes.accepted && uiRes.action) {
           collectedActions.push(uiRes.action)
           primarySiteAction = uiRes.action
@@ -816,21 +1011,83 @@ export function runLocalFallbackAgent(input: LocalFallbackInput): AgentResponseP
     }
   }
 
+  // 5. EduMaps : comparaison multi-écoles OU recherche / proximité / multi-villes
   let edumapsResult: ReturnType<typeof queryEdumaps> | null = null
-  const domaineTokens = extractDomaineTokens(norm)
-  const noUniversity = signals.wantsShortPath
-  const boursesExplicit = signals.boursesExplicit
-  const lowBudgetHint = signals.lowBudget
-  const skipEdumapsForPureSiteNav = Boolean(primarySiteAction) || isSiteOverviewQuery(norm)
+  let compareResult: CompareEdumapsResult | null = null
+  let edumapsCount = 0
+  let hasUnknownTuition = false
 
-  if (!skipEdumapsForPureSiteNav && (isOrientation || isEducationSystem || !isStudy || (brainPassages.length === 0 && domaineTokens.length > 0))) {
-    const cityInfo = extractCityInfo(norm)
-    const deptMatch = DEPARTMENTS.find((d) => d.pattern.test(norm))
-    const wantsSemiPro = /\bsemi[\s-]?(?:professionnel(?:le)?s?|pro)\b/.test(norm)
-    const wantsPro = !wantsSemiPro && /\b(ecoles?\s+professionnelles?|professionnel(?:le)?s?|pwofesyonel|infp|cfp|eni)\b/.test(norm)
-    const wantsClassic = /\b(ecoles?\s+classiques?|classiques?|fondamental(?:e|es|aux)?|prescolaire|lycees?)\b/.test(norm)
+  const sessionDomainTokens = understanding.nlu.domainKeywords.filter((t) => !QUERY_STOP_WORDS.has(normalize(t)))
+  const rawOrSessionDomain = extractDomaineTokens(norm)
+  const effectiveDomainTokens = [...new Set([...rawOrSessionDomain, ...sessionDomainTokens])].slice(0, 6)
+  const noUniversity = understanding.session.wantsShortPath || signals.wantsShortPath
+  const boursesExplicit = understanding.session.boursesExplicit || signals.boursesExplicit
+  const lowBudgetHint = understanding.session.lowBudget || signals.lowBudget
+
+  const namedSchools = extractNamedSchools(`${normRaw} ${norm}`)
+  const isRouteWithSchool = wantsRoute && namedSchools.length > 0
+  const skipEdumapsForPureSiteNav =
+    !isRouteWithSchool && (Boolean(primarySiteAction) || isSiteOverviewQuery(norm))
+
+  const isCompareEdumapsRequest =
+    !skipEdumapsForPureSiteNav &&
+    !hasUnknownEntitySignal &&
+    (understanding.plan.intention === 'comparaison_etablissements' ||
+      (understanding.session.wantsCompare && namedSchools.length >= 2))
+
+  if (isCompareEdumapsRequest) {
+    calledTools.add('query_edumaps')
+    calledTools.add('compare_edumaps')
+    const domaineStr = effectiveDomainTokens.join(' ') || undefined
+    const targetCity =
+      understanding.session.mentionedCities[0] ||
+      (understanding.nlu.detectedCity?.label ?? undefined)
+    const targetDept = understanding.session.departement || undefined
+    compareResult = compareEdumaps(
+      {
+        ...(namedSchools.length > 0 ? { noms: namedSchools } : {}),
+        ...(domaineStr ? { domaine: domaineStr } : {}),
+        ...(targetCity ? { commune: targetCity, villeDepart: targetCity } : {}),
+        ...(targetDept ? { departement: targetDept } : {}),
+        limite: signals.requestedCount ? Math.min(4, Math.max(2, signals.requestedCount)) : 3,
+      },
+      settings,
+      { dbPath: input.dbPaths?.edumapsDbPath },
+    )
+    edumapsCount = compareResult.comparaison.length
+    if (compareResult.avertissementDonneesManquantes) hasUnknownTuition = true
+    for (const row of compareResult.comparaison) {
+      collectedSources.push({
+        titre: row.nom,
+        id: row.id,
+        ...(row.siteWeb && isSafePublicWebUrl(row.siteWeb) ? { url: row.siteWeb } : {}),
+        kind: 'edumaps',
+      })
+    }
+  } else if (
+    !skipEdumapsForPureSiteNav &&
+    (isOrientation ||
+      isEducationSystem ||
+      !isStudy ||
+      hasUnknownEntitySignal ||
+      (brainPassages.length === 0 && effectiveDomainTokens.length > 0))
+  ) {
+    const mentionedCities =
+      understanding.session.mentionedCities.length > 0
+        ? understanding.session.mentionedCities
+        : signals.detectedCity
+          ? [signals.detectedCity]
+          : []
+    const deptValue =
+      CREOLE_DEPARTMENTS.find((d) => d.pattern.test(normRaw))?.value ||
+      (mentionedCities.length === 0 ? understanding.session.departement : null)
+
+    const wantsSemiPro = /\bsemi[\s-]?(?:professionnel(?:le)?s?|pwofesyonel|pro)\b/.test(norm)
+    const wantsPro =
+      !wantsSemiPro && /\b(ecoles?\s+professionnelles?|professionnel(?:le)?s?|pwofesyonel|infp|cfp|eni)\b/.test(norm)
+    const wantsClassic = /\b(ecoles?\s+classiques?|classiques?|fondamental(?:e|es|aux)?|prescolaire|preskole|lycees?|lise)\b/.test(norm)
     const wantsUni = !noUniversity && /\b(universites?|inivesite|facultes?|upr|superieur)\b/.test(norm)
-    const wantsLangues = /\b(langue|langues|anglais|espagnol)\b/.test(norm)
+    const wantsLangues = /\b(langue|langues|lang|langle|anglais|angle|franse|espagnol|espanyol)\b/.test(norm)
     const pathwayHits = [wantsSemiPro, wantsPro, wantsClassic, wantsUni].filter(Boolean).length
 
     let typeEtablissement: string | undefined
@@ -838,103 +1095,238 @@ export function runLocalFallbackAgent(input: LocalFallbackInput): AgentResponseP
       typeEtablissement = 'technique'
     } else if (pathwayHits === 1) {
       if (wantsSemiPro) typeEtablissement = 'semi_professionnel'
-      else if (wantsClassic) typeEtablissement = /\blycees?\b/.test(norm) && !/\b(classiques?|fondamental|prescolaire)\b/.test(norm) ? 'lycees' : 'classique'
+      else if (wantsClassic)
+        typeEtablissement =
+          /\b(lycees?|lise)\b/.test(norm) && !/\b(classiques?|fondamental|prescolaire|preskole)\b/.test(norm)
+            ? 'lycees'
+            : 'classique'
       else if (wantsPro) typeEtablissement = 'professionnel'
       else if (wantsUni) typeEtablissement = 'universites'
     } else if (wantsLangues && pathwayHits === 0) {
       typeEtablissement = 'langues'
     }
 
-    const domaine = domaineTokens.join(' ')
-    const zoneCity = signals.wantsZoneProximity ? cityInfo.commune || cityInfo.villeDepart : cityInfo.commune
+    const domaine = effectiveDomainTokens.join(' ')
+    const primaryCity = mentionedCities[0] || undefined
+    const zoneCity = signals.wantsZoneProximity
+      ? primaryCity || understanding.session.localisation || undefined
+      : primaryCity
+    const isOuestCity = Boolean(zoneCity && CREOLE_CITIES.find((c) => c.label === zoneCity)?.department === 'Ouest')
+    const defaultZoneKm = isOuestCity ? 10 : 18
+
     const allowBroadOrientation =
+      !hasUnknownEntitySignal &&
       !domaine &&
       (isOrientation ||
         isEducationSystem ||
         lowBudgetHint ||
-        Boolean(deptMatch) ||
+        Boolean(deptValue) ||
         Boolean(zoneCity) ||
         noUniversity ||
         pathwayHits > 0)
 
-    const isNationalOverview = !deptMatch && /\b(10\s+departements|dix\s+departements|tout\s+le\s+pays|niveau\s+national)\b/.test(norm)
+    const isNationalOverview =
+      !deptValue && /\b(10\s+departements|dix\s+departements|tout\s+le\s+pays|niveau\s+national)\b/.test(norm)
 
-    if (domaine || allowBroadOrientation) {
+    if (isRouteWithSchool) {
       calledTools.add('query_edumaps')
-      const baseQuery: QueryEdumapsInput = {
-        ...(domaine ? { domaine } : {}),
-        ...(typeEtablissement ? { typeEtablissement } : {}),
-        ...(deptMatch ? { departement: deptMatch.value } : {}),
-        ...(zoneCity ? { commune: zoneCity } : {}),
-        ...(cityInfo.villeDepart ? { villeDepart: cityInfo.villeDepart } : zoneCity ? { villeDepart: zoneCity } : {}),
-        ...(signals.wantsZoneProximity && zoneCity ? { expandNearCommune: true, zoneProximiteKm: 10 } : {}),
-        ...(isNationalOverview ? { distanceMaxKm: null } : {}),
-        ...(boursesExplicit || (!domaine && lowBudgetHint) ? { boursesSeulement: true } : {}),
-      }
-
-      let res = queryEdumaps(baseQuery, settings, { dbPath: input.dbPaths?.edumapsDbPath })
-
-      if (noUniversity && res.etablissements.length === 0) {
-        const alt = queryEdumaps(
-          { ...baseQuery, typeEtablissement: undefined },
-          settings,
-          { dbPath: input.dbPaths?.edumapsDbPath },
-        )
-        const nonUni = alt.etablissements.filter((e) => e.categorie !== 'universites')
-        res = {
-          ...alt,
-          totalCorrespondances: nonUni.length,
-          etablissements: nonUni,
+      const originCity = mentionedCities[0] || understanding.session.localisation || settings.contraintesEleve.villeDepart
+      edumapsResult = queryEdumaps(
+        {
+          domaine: namedSchools[0],
+          ...(originCity ? { villeDepart: originCity } : {}),
+          distanceMaxKm: null,
+        },
+        settings,
+        { dbPath: input.dbPaths?.edumapsDbPath },
+      )
+      if (edumapsResult.etablissements.length > 0) {
+        edumapsCount = edumapsResult.etablissements.length
+        if (edumapsResult.avertissementDonneesManquantes) hasUnknownTuition = true
+        for (const est of edumapsResult.etablissements) {
+          collectedSources.push({
+            titre: est.nom,
+            id: est.id,
+            ...(est.siteWeb && isSafePublicWebUrl(est.siteWeb) ? { url: est.siteWeb } : {}),
+            ...(est.dateVerification ? { dateVerification: est.dateVerification } : {}),
+            kind: 'edumaps',
+          })
         }
-      } else if (res.etablissements.length === 0 && baseQuery.boursesSeulement && (domaine || deptMatch || cityInfo.commune)) {
-        res = queryEdumaps(
-          { ...baseQuery, boursesSeulement: false },
-          settings,
-          { dbPath: input.dbPaths?.edumapsDbPath },
-        )
-      }
-
-      edumapsResult = res
-      for (const est of res.etablissements) {
-        collectedSources.push({
-          titre: est.nom,
-          id: est.id,
-          ...(est.siteWeb && isSafePublicWebUrl(est.siteWeb) ? { url: est.siteWeb } : {}),
-          ...(est.dateVerification ? { dateVerification: est.dateVerification } : {}),
-        })
-      }
-
-      if (wantsOpen && wantsWebPage && !primarySiteAction) {
-        const estWithSite = res.etablissements.find((e) => e.siteWeb && isSafePublicWebUrl(e.siteWeb))
-        if (estWithSite) {
+        const target = edumapsResult.etablissements[0]
+        if (settings.pouvoirs.peutModifierCarte && target) {
           calledTools.add('ui_action')
           const uiRes = runUiActionTool(
-            { type: 'ui.openWebPage', payload: { url: estWithSite.siteWeb, title: estWithSite.nom } },
+            {
+              type: 'map.route',
+              payload: {
+                destinationId: target.id,
+                destinationQuery: target.nomCourt || target.nom,
+                ...(originCity ? { originLabel: originCity } : {}),
+              },
+            },
             settings,
           )
           if (uiRes.accepted && uiRes.action) {
             collectedActions.push(uiRes.action)
-            primarySiteAction = uiRes.action
           }
         }
-      } else if (
-        res.etablissements.length > 0 &&
-        settings.pouvoirs.peutModifierCarte &&
-        (Boolean(domaine) || Boolean(deptMatch) || /\b(edumaps|carte|kat|montre)\b/.test(norm))
-      ) {
-        const filterPayload: Record<string, unknown> = {}
-        if (domaine) filterPayload.query = domaineTokens[0]
-        if (deptMatch) filterPayload.department = deptMatch.value
-        else if (res.etablissements[0]?.departement) filterPayload.department = res.etablissements[0].departement
-        const uiRes = runUiActionTool({ type: 'map.setFilter', payload: filterPayload }, settings)
-        if (uiRes.accepted && uiRes.action) {
-          collectedActions.push(uiRes.action)
+      }
+    } else if (domaine || allowBroadOrientation) {
+      calledTools.add('query_edumaps')
+
+      if (mentionedCities.length >= 2 && !signals.wantsZoneProximity && !hasUnknownEntitySignal) {
+        const perCity = mentionedCities.slice(0, 2).map((cityLabel) => {
+          const cityDept = CREOLE_CITIES.find((c) => c.label === cityLabel)?.department
+          const cityQuery: QueryEdumapsInput = {
+            ...(domaine ? { domaine } : {}),
+            ...(typeEtablissement ? { typeEtablissement } : {}),
+            ...(cityDept ? { departement: cityDept } : {}),
+            commune: cityLabel,
+            villeDepart: cityLabel,
+            expandNearCommune: true,
+            zoneProximiteKm: cityDept === 'Ouest' ? 10 : 18,
+            ...(boursesExplicit || (!domaine && lowBudgetHint) ? { boursesSeulement: true } : {}),
+          }
+          return queryEdumaps(cityQuery, settings, { dbPath: input.dbPaths?.edumapsDbPath })
+        })
+
+        const merged: EdumapsCandidate[] = []
+        const seenIds = new Set<string>()
+        const maxLen = Math.max(perCity[0].etablissements.length, perCity[1].etablissements.length)
+        for (let i = 0; i < maxLen; i += 1) {
+          for (const bucket of perCity) {
+            const candidate = bucket.etablissements[i]
+            if (candidate && !seenIds.has(candidate.id)) {
+              seenIds.add(candidate.id)
+              merged.push(candidate)
+            }
+          }
+        }
+
+        edumapsResult = {
+          available: perCity.some((r) => r.available),
+          pointDepartUtilise: perCity[0].pointDepartUtilise,
+          totalCorrespondances: merged.length,
+          etablissements: merged.slice(0, settings.limites.maxResultatsEdumaps),
+          haversineNote: HAVERSINE_DISCLAIMER,
+          ...(merged.some((e) => /^inconnu/i.test(e.frais))
+            ? {
+                avertissementDonneesManquantes:
+                  'Certains frais ou téléphones sont marqués « inconnu » dans EduMaps : ne pas les inventer et inviter à vérifier directement.',
+              }
+            : {}),
+        }
+      } else {
+        const baseQuery: QueryEdumapsInput = {
+          ...(domaine ? { domaine } : {}),
+          ...(typeEtablissement ? { typeEtablissement } : {}),
+          ...(deptValue ? { departement: deptValue } : {}),
+          ...(zoneCity ? { commune: zoneCity } : {}),
+          ...(understanding.nlu.detectedCity?.isOrigin && primaryCity
+            ? { villeDepart: primaryCity }
+            : zoneCity
+              ? { villeDepart: zoneCity }
+              : understanding.session.localisation
+                ? { villeDepart: understanding.session.localisation }
+                : {}),
+          ...((signals.wantsZoneProximity || understanding.session.wantsZoneProximity) && zoneCity
+            ? { expandNearCommune: true, zoneProximiteKm: defaultZoneKm }
+            : {}),
+          ...(isNationalOverview ? { distanceMaxKm: null } : {}),
+          ...(boursesExplicit || (!domaine && lowBudgetHint) ? { boursesSeulement: true } : {}),
+        }
+
+        let res = queryEdumaps(baseQuery, settings, { dbPath: input.dbPaths?.edumapsDbPath })
+
+        if (!hasUnknownEntitySignal && res.etablissements.length === 0 && zoneCity && !baseQuery.expandNearCommune) {
+          res = queryEdumaps(
+            {
+              ...baseQuery,
+              departement: undefined,
+              expandNearCommune: true,
+              zoneProximiteKm: isOuestCity ? 10 : 20,
+            },
+            settings,
+            { dbPath: input.dbPaths?.edumapsDbPath },
+          )
+        }
+
+        if (noUniversity && res.etablissements.length === 0 && !hasUnknownEntitySignal) {
+          const alt = queryEdumaps(
+            { ...baseQuery, typeEtablissement: undefined },
+            settings,
+            { dbPath: input.dbPaths?.edumapsDbPath },
+          )
+          const nonUni = alt.etablissements.filter((e) => e.categorie !== 'universites')
+          res = {
+            ...alt,
+            totalCorrespondances: nonUni.length,
+            etablissements: nonUni,
+          }
+        } else if (
+          !hasUnknownEntitySignal &&
+          res.etablissements.length === 0 &&
+          baseQuery.boursesSeulement &&
+          (domaine || deptValue || zoneCity)
+        ) {
+          res = queryEdumaps(
+            { ...baseQuery, boursesSeulement: false },
+            settings,
+            { dbPath: input.dbPaths?.edumapsDbPath },
+          )
+        }
+
+        edumapsResult = res
+      }
+
+      if (edumapsResult) {
+        edumapsCount = edumapsResult.etablissements.length
+        if (edumapsResult.avertissementDonneesManquantes) hasUnknownTuition = true
+
+        for (const est of edumapsResult.etablissements) {
+          collectedSources.push({
+            titre: est.nom,
+            id: est.id,
+            ...(est.siteWeb && isSafePublicWebUrl(est.siteWeb) ? { url: est.siteWeb } : {}),
+            ...(est.dateVerification ? { dateVerification: est.dateVerification } : {}),
+            kind: 'edumaps',
+          })
+        }
+
+        if (wantsOpen && wantsWebPage && !primarySiteAction) {
+          const estWithSite = edumapsResult.etablissements.find((e) => e.siteWeb && isSafePublicWebUrl(e.siteWeb))
+          if (estWithSite) {
+            calledTools.add('ui_action')
+            const uiRes = runUiActionTool(
+              { type: 'ui.openWebPage', payload: { url: estWithSite.siteWeb, title: estWithSite.nom } },
+              settings,
+            )
+            if (uiRes.accepted && uiRes.action) {
+              collectedActions.push(uiRes.action)
+              primarySiteAction = uiRes.action
+            }
+          }
+        } else if (
+          edumapsResult.etablissements.length > 0 &&
+          settings.pouvoirs.peutModifierCarte &&
+          (Boolean(domaine) || Boolean(deptValue) || /\b(edumaps|carte|kat|montre)\b/.test(norm))
+        ) {
+          const filterPayload: Record<string, unknown> = {}
+          if (domaine) filterPayload.query = effectiveDomainTokens[0]
+          if (deptValue) filterPayload.department = deptValue
+          else if (edumapsResult.etablissements[0]?.departement) {
+            filterPayload.department = edumapsResult.etablissements[0].departement
+          }
+          const uiRes = runUiActionTool({ type: 'map.setFilter', payload: filterPayload }, settings)
+          if (uiRes.accepted && uiRes.action) {
+            collectedActions.push(uiRes.action)
+          }
         }
       }
     }
   }
 
-  // Filet secondaire : si EduMaps et TS-o1 n'ont rien renvoyé, on vérifie search_brain puis search_site.
+  // 6. Filet secondaire TS-o1 + site si aucun résultat jusque-là
   if (collectedSources.length === 0 && !calledTools.has('search_brain')) {
     calledTools.add('search_brain')
     const brainRes = runSearchBrainTool({ query: effectiveQuestion }, settings, {
@@ -942,39 +1334,41 @@ export function runLocalFallbackAgent(input: LocalFallbackInput): AgentResponseP
     })
     brainPassages = brainRes.passages
     for (const p of brainPassages) {
+      const isPdf = Boolean(p.url && /\.pdf(?:$|\?)/i.test(p.url))
       collectedSources.push({
         titre: p.titre,
         chemin: p.chemin,
+        ...(p.url && isSafePublicWebUrl(p.url) ? { url: p.url } : {}),
         ...(p.dateVerification ? { dateVerification: p.dateVerification } : {}),
+        kind: isPdf ? 'pdf' : 'document',
       })
     }
   }
 
-  if (collectedSources.length === 0 && !calledTools.has('search_site')) {
+  if (collectedSources.length === 0 && !calledTools.has('search_site') && !hasUnknownEntitySignal) {
     calledTools.add('search_site')
     const fallbackSite = runSearchSiteTool({ query: effectiveQuestion }, settings)
-    if (
-      fallbackSite.pages.length > 0 ||
-      fallbackSite.series.length > 0 ||
-      fallbackSite.resources.length > 0
-    ) {
+    if (fallbackSite.pages.length > 0 || fallbackSite.series.length > 0 || fallbackSite.resources.length > 0) {
       siteResult = fallbackSite
       for (const page of fallbackSite.pages) {
-        collectedSources.push({ titre: page.title, chemin: page.path })
+        collectedSources.push({ titre: page.title, chemin: page.path, kind: 'page' })
       }
       for (const serie of fallbackSite.series) {
         collectedSources.push({
           titre: `${serie.sigle} — ${serie.nom}`,
           chemin: serie.route,
           dateVerification: serie.verifiedAt,
+          kind: 'filiere',
         })
       }
       for (const resource of fallbackSite.resources) {
+        const isPdf = Boolean(resource.url && /\.pdf(?:$|\?)/i.test(resource.url))
         collectedSources.push({
           titre: resource.title,
           chemin: resource.route,
           ...(resource.url && isSafePublicWebUrl(resource.url) ? { url: resource.url } : {}),
           dateVerification: resource.verifiedAt,
+          kind: isPdf ? 'pdf' : 'resource',
         })
       }
     }
@@ -994,6 +1388,16 @@ export function runLocalFallbackAgent(input: LocalFallbackInput): AgentResponseP
         reglagesActifs: settings,
         refus,
         modeLocal: true,
+        modeSimplifie: true,
+        fournisseur: 'deterministic-local',
+        raisonnement: buildVerifiedReasoningSummary({
+          understanding,
+          sourcesCount: 0,
+          edumapsCount,
+          brainCount: brainPassages.length,
+          refus,
+          hasUnknownTuition,
+        }),
       },
     }
   }
@@ -1011,7 +1415,9 @@ export function runLocalFallbackAgent(input: LocalFallbackInput): AgentResponseP
   ) {
     sections.push(formatSiteKnowledgeResponse(siteResult, settings, primarySiteAction))
   }
-  if (edumapsResult && edumapsResult.etablissements.length > 0) {
+  if (compareResult && compareResult.comparaison.length > 0) {
+    sections.push(formatCompareEdumapsResponse(compareResult, settings))
+  } else if (edumapsResult && edumapsResult.etablissements.length > 0) {
     sections.push(formatHumanEdumapsResponse(edumapsResult, settings, signals, sections.length > 0))
   }
 
@@ -1024,6 +1430,16 @@ export function runLocalFallbackAgent(input: LocalFallbackInput): AgentResponseP
       reglagesActifs: settings,
       refus: false,
       modeLocal: true,
+      modeSimplifie: true,
+      fournisseur: 'deterministic-local',
+      raisonnement: buildVerifiedReasoningSummary({
+        understanding,
+        sourcesCount: sources.length,
+        edumapsCount,
+        brainCount: brainPassages.length,
+        refus: false,
+        hasUnknownTuition,
+      }),
     },
   }
 }

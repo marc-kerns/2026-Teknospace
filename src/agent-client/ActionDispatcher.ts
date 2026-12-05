@@ -27,6 +27,13 @@ export interface MapControllerHandlers {
   }) => void
   openCard?: (payload: { establishmentId: string }) => void
   compare?: (payload: { establishmentIds: string[] }) => void
+  route?: (payload: {
+    destinationId?: string
+    destinationQuery?: string
+    originLabel?: string
+    originCoords?: [number, number]
+    travelMode?: 'driving' | 'walking' | 'cycling'
+  }) => void
 }
 
 export interface DispatcherContext {
@@ -51,7 +58,11 @@ export function registerMapController(handlers: MapControllerHandlers | null): (
   if (handlers && pendingMapQueue.length > 0) {
     const queued = pendingMapQueue.splice(0, pendingMapQueue.length)
     for (const action of queued) {
-      applyMapAction(action, handlers)
+      try {
+        applyMapAction(action, handlers)
+      } catch (err) {
+        console.warn('[TSA:ACTION] Erreur ignorée lors du rejeu EduMaps :', err)
+      }
     }
   }
   return () => {
@@ -78,6 +89,10 @@ function applyMapAction(action: AgentAction, controller: MapControllerHandlers):
     controller.compare(action.payload)
     return true
   }
+  if (action.type === 'map.route' && controller.route) {
+    controller.route(action.payload)
+    return true
+  }
   return false
 }
 
@@ -94,6 +109,11 @@ export function describeActionLabel(action: AgentAction): string {
       return `Ouvrir la fiche EduMaps (${action.payload.establishmentId})`
     case 'map.compare':
       return `Comparer ${action.payload.establishmentIds.length} établissement(s) sur EduMaps`
+    case 'map.route': {
+      const dest = action.payload.destinationQuery || action.payload.destinationId || 'établissement'
+      const orig = action.payload.originLabel
+      return orig ? `Itinéraire EduMaps : ${orig} → ${dest}` : `Itinéraire EduMaps vers ${dest}`
+    }
     case 'profile.update':
       return `Mettre à jour ton profil (${Object.keys(action.payload).join(', ')})`
     case 'ui.showResources':

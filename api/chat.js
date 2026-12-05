@@ -69,14 +69,41 @@ const ROLE_INSTRUCTIONS = {
   revision: 'Posture active : Coach de révision Bac — propose une fiche synthétique claire, des points clés à mémoriser et un petit exercice d’entraînement.',
 }
 
+function isOpenAiCompatibleConfigured() {
+  return Boolean(String(process.env.LLM_API_KEY || '').trim())
+}
+
+function resolveChatProvider() {
+  const forced = String(process.env.LLM_PROVIDER || 'auto').trim().toLowerCase()
+  if (forced === 'none') return 'none'
+  if (forced === 'openai' && isOpenAiCompatibleConfigured()) return 'openai'
+  if (forced === 'gemini' && isGeminiConfigured()) return 'gemini'
+  if (isOpenAiCompatibleConfigured()) return 'openai'
+  if (isGeminiConfigured()) return 'gemini'
+  return 'none'
+}
+
+function openAiModelName(requestedModel = '') {
+  const envModel = String(process.env.LLM_MODEL || '').trim()
+  if (envModel) return envModel
+  const cleanReq = String(requestedModel || '').trim()
+  if (cleanReq && cleanReq !== 'auto' && !cleanReq.startsWith('gemini-') && cleanReq !== 'local-llm') {
+    return cleanReq
+  }
+  return 'gpt-4o-mini'
+}
+
 function modelName(requestedModel = '', _role = 'orientation') {
+  if (resolveChatProvider() === 'openai') {
+    return openAiModelName(requestedModel)
+  }
   if (!requestedModel || requestedModel === 'auto') {
     return FAST_GEMINI_MODEL
   }
   return resolveGeminiModel(requestedModel)
 }
 function liveSearchEnabled() {
-  return isGeminiLiveSearchEnabled()
+  return resolveChatProvider() === 'gemini' && isGeminiLiveSearchEnabled()
 }
 
 function rateLimited(ip) {
@@ -255,10 +282,11 @@ export default async function handler(req, res) {
 
   /* GET = configuration publique (aucun secret). */
   if (req.method === 'GET') {
+    const provider = resolveChatProvider()
     res.status(200).json({
-      configured: isGeminiConfigured(),
-      provider: 'gemini',
-      model: modelName(),
+      configured: provider !== 'none',
+      provider: provider === 'openai' ? 'openai-compatible' : provider,
+      model: provider === 'none' ? null : modelName(),
       liveSearch: liveSearchEnabled(),
       maxMessageChars: MAX_MESSAGE_CHARS,
       rateLimit: { messages: RATE_LIMIT, windowMinutes: RATE_WINDOW_MS / 60000 },
@@ -278,7 +306,8 @@ export default async function handler(req, res) {
     return
   }
 
-  if (!isGeminiConfigured()) {
+  const activeProvider = resolveChatProvider()
+  if (activeProvider === 'none') {
     refuse(res, 503, 'Assistant en mode simplifié : aucune clé IA côté serveur.', 'NO_LLM')
     return
   }
@@ -313,6 +342,152 @@ export default async function handler(req, res) {
   const wantsStream = req.body?.stream === true
   const controller = new AbortController()
   const timeout = setTimeout(() => controller.abort(), TIMEOUT_MS)
+
+  if (activeProvider === 'openai') {
+    const baseUrl = String(process.env.LLM_BASE_URL || 'https://api.openai.com/v1').trim().replace(/\/+$/, '')
+    const apiKey = String(process.env.LLM_API_KEY || '').trim()
+    const chatModel = openAiModelName(req.body?.model)
+    const maxTokens = Math.min(Math.max(envNumber('CHAT_MAX_OUTPUT_TOKENS', 1800, 4096), 800), 4096)
+    const systemText = buildInstruction(langue, profile, role)
+    const historyList = Array.isArray(req.body?.history) ? req.body.history.slice(-MAX_HISTORY) : []
+    const openAiMessages = [{ role: 'system', content: systemText }]
+    for (const entry of historyList) {
+      if (!entry || !['user', 'assistant', 'model'].includes(entry.role)) continue
+      const text = clean(entry.content, MAX_MESSAGE_CHARS)
+      if (!text) continue
+      openAiMessages.push({ role: entry.role === 'user' ? 'user' : 'assistant', content: text })
+    }
+    openAiMessages.push({ role: 'user', content: message })
+
+    try {
+      if (!wantsStream) {
+        const apiRes = await fetch(`${baseUrl}/chat/completions`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${apiKey}` },
+          body: JSON.stringify({
+            model: chatModel,
+            messages: openAiMessages,
+            max_tokens: maxTokens,
+            temperature: 0.45,
+          }),
+          signal: controller.signal,
+        })
+        if (!apiRes.ok) {
+          const err = new Error(`HTTP ${apiRes.status}`)
+          err.status = apiRes.status
+          throw err
+        }
+        const payload = await apiRes.json()
+        const text = String(payload?.choices?.[0]?.message?.content || '').trim()
+        if (text.length < 10) {
+          refuse(res, 502, 'Réponse du modèle vide.', 'EMPTY')
+          return
+        }
+        res.status(200).json({
+          answer: text,
+          model: chatModel,
+          role,
+          provider: 'openai-compatible',
+          liveSearch: false,
+          sources: [],
+        })
+        return
+      }
+
+      const apiRes = await fetch(`${baseUrl}/chat/completions`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${apiKey}` },
+        body: JSON.stringify({
+          model: chatModel,
+          messages: openAiMessages,
+          max_tokens: maxTokens,
+          temperature: 0.45,
+          stream: true,
+        }),
+        signal: controller.signal,
+      })
+      if (!apiRes.ok || !apiRes.body) {
+        const err = new Error(`HTTP ${apiRes.status}`)
+        err.status = apiRes.status
+        throw err
+      }
+
+      res.writeHead(200, {
+        'Content-Type': 'text/event-stream; charset=utf-8',
+        'Cache-Control': 'no-store, no-transform',
+        Connection: 'keep-alive',
+        'X-Accel-Buffering': 'no',
+      })
+      res.write(': TeknoSpace\n\n')
+      sse(res, 'meta', {
+        provider: 'openai-compatible',
+        model: chatModel,
+        role,
+        liveSearch: false,
+      })
+      res.on('close', () => {
+        if (!res.writableEnded) controller.abort()
+      })
+
+      const reader = apiRes.body.getReader()
+      const decoder = new TextDecoder()
+      let buffer = ''
+      let fullText = ''
+
+      while (true) {
+        const { value, done } = await reader.read()
+        if (done) break
+        buffer += decoder.decode(value, { stream: true })
+        const lines = buffer.split(/\r?\n/)
+        buffer = lines.pop() || ''
+        for (const rawLine of lines) {
+          const line = rawLine.trim()
+          if (!line.startsWith('data:')) continue
+          const dataStr = line.slice(5).trim()
+          if (!dataStr || dataStr === '[DONE]') continue
+          try {
+            const chunk = JSON.parse(dataStr)
+            const deltaText = chunk?.choices?.[0]?.delta?.content
+            if (typeof deltaText === 'string' && deltaText) {
+              fullText += deltaText
+              sse(res, 'delta', { text: deltaText })
+            }
+          } catch {
+            /* Ignorer bloc SSE partiel */
+          }
+        }
+      }
+
+      sse(res, 'sources', { sources: [] })
+      if (!fullText.trim()) {
+        sse(res, 'error', {
+          message: 'Réponse vide du modèle. Réessaie avec une question plus courte.',
+          code: 'EMPTY',
+        })
+      } else {
+        sse(res, 'done', { model: chatModel, liveSearch: false, length: fullText.length })
+      }
+      res.end()
+      return
+    } catch (error) {
+      const mapped = mapProviderError(error)
+      if (mapped.code !== 'AUTH_ERROR') {
+        console.warn('[TeknoSpace chat openai]', mapped.code, mapped.status)
+      }
+      if (res.headersSent) {
+        if (!res.writableEnded && !res.destroyed) {
+          sse(res, 'error', { message: mapped.message, code: mapped.code })
+          res.end()
+        }
+        return
+      }
+      refuse(res, mapped.status, mapped.message, mapped.code)
+      return
+    } finally {
+      clearTimeout(timeout)
+    }
+  }
+
   const [{ ThinkingLevel }, ai] = await Promise.all([loadGenAiSdk(), createGeminiClient()])
   let model = modelName(req.body?.model, role)
   const contents = buildContents(req.body)

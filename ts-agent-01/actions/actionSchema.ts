@@ -12,6 +12,7 @@ export const ALLOWED_ACTION_TYPES = [
   'map.fitBounds',
   'map.openCard',
   'map.compare',
+  'map.route',
   'profile.update',
   'ui.showResources',
   'ui.setPreference',
@@ -141,6 +142,22 @@ const MapCompareSchema = z.object({
   }),
 })
 
+const MapRouteSchema = z.object({
+  type: z.literal('map.route'),
+  payload: z.object({
+    destinationId: z.string().trim().min(2).max(80).optional(),
+    destinationQuery: z.string().trim().min(2).max(120).optional(),
+    originLabel: z.string().trim().min(2).max(100).optional(),
+    originCoords: z
+      .tuple([
+        z.number().min(HAITI_BOUNDS_LIMIT.minLng).max(HAITI_BOUNDS_LIMIT.maxLng),
+        z.number().min(HAITI_BOUNDS_LIMIT.minLat).max(HAITI_BOUNDS_LIMIT.maxLat),
+      ])
+      .optional(),
+    travelMode: z.enum(['driving', 'walking', 'cycling']).optional(),
+  }),
+})
+
 const ProfileUpdateSchema = z.object({
   type: z.literal('profile.update'),
   payload: z.object({
@@ -207,6 +224,7 @@ export const AgentActionSchema = z.discriminatedUnion('type', [
   MapFitBoundsSchema,
   MapOpenCardSchema,
   MapCompareSchema,
+  MapRouteSchema,
   ProfileUpdateSchema,
   UiShowResourcesSchema,
   UiSetPreferenceSchema,

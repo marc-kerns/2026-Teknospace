@@ -7,7 +7,7 @@
 import type { IncomingMessage, ServerResponse } from 'node:http'
 import { z } from 'zod'
 import { resolveSettings } from '../config/settings.schema.ts'
-import { resolveLlmProvider } from '../agent/llm.ts'
+import { getAgentRuntimeStatus, resolveLlmProvider } from '../agent/llm.ts'
 import { runLocalFallbackAgent } from '../agent/localFallback.ts'
 import { runAgentOrchestrator } from '../agent/orchestrator.ts'
 import type { PromptPageContext, SanitizedStudentProfile } from '../agent/prompt.ts'
@@ -31,7 +31,7 @@ const RequestBodySchema = z.object({
     .array(
       z.object({
         role: z.enum(['user', 'assistant', 'model']),
-        content: z.string().max(1500),
+        content: z.string().max(12_000),
       }),
     )
     .max(30)
@@ -150,10 +150,9 @@ export default async function agentHandler(req: ExpressLikeRequest, res: Express
   res.setHeader('Cache-Control', 'no-store')
 
   if (req.method === 'GET') {
-    const provider = resolveLlmProvider()
+    const runtimeStatus = await getAgentRuntimeStatus()
     sendJson(res, 200, {
-      configured: provider !== 'none',
-      provider,
+      ...runtimeStatus,
       localFallback: true,
       maxMessageChars: MAX_AGENT_MESSAGE_CHARS,
       rateLimit: {
@@ -182,7 +181,14 @@ export default async function agentHandler(req: ExpressLikeRequest, res: Express
 
   const parsed = RequestBodySchema.safeParse(req.body || {})
   if (!parsed.success) {
-    const msg = parsed.error.issues[0]?.message || 'Requête invalide.'
+    const firstIssue = parsed.error.issues[0]
+    const isMessageTooLong =
+      firstIssue?.path?.[0] === 'message' && firstIssue?.code === 'too_big'
+    const msg = isMessageTooLong
+      ? `Message trop long (${MAX_AGENT_MESSAGE_CHARS} caractères maximum).`
+      : firstIssue?.path?.[0] === 'message'
+        ? firstIssue.message || 'Le message est invalide.'
+        : 'Format de requête ou d’historique invalide. Réessaie ou lance une nouvelle discussion.'
     sendJson(res, 400, { error: msg, code: 'BAD_REQUEST' })
     return
   }
@@ -209,7 +215,7 @@ export default async function agentHandler(req: ExpressLikeRequest, res: Express
   const sanitizedProfile = sanitizeProfile(parsed.data.profile)
   const pageContext = parsed.data.pageContext as PromptPageContext | undefined
 
-  if (resolveLlmProvider() === 'none') {
+  if (resolveLlmProvider(settings.limites.modele) === 'none') {
     const localResult = runLocalFallbackAgent({
       message: parsed.data.message,
       history: parsed.data.history,
@@ -239,7 +245,7 @@ export default async function agentHandler(req: ExpressLikeRequest, res: Express
       rawName === 'AbortError' ||
       rawName === 'TimeoutError' ||
       [400, 401, 403, 404, 429, 500, 502, 503, 504].includes(errStatus) ||
-      /API_KEY_INVALID|PERMISSION_DENIED|UNAVAILABLE|INVALID_ARGUMENT|401|403|429|500|502|503|504|NO_LLM_CONFIGURED|RESOURCE_EXHAUSTED|MODEL_NOT_FOUND|NOT_FOUND|fetch failed|ECONNREFUSED|ENOTFOUND|ETIMEDOUT|AbortError|aborted|timeout/i.test(
+      /API_KEY_INVALID|PERMISSION_DENIED|UNAVAILABLE|INVALID_ARGUMENT|401|403|429|500|502|503|504|NO_LLM_CONFIGURED|NO_LOCAL_LLM_CONFIGURED|RESOURCE_EXHAUSTED|MODEL_NOT_FOUND|NOT_FOUND|fetch failed|ECONNREFUSED|ENOTFOUND|ETIMEDOUT|AbortError|aborted|timeout/i.test(
         rawMsg,
       )
 
