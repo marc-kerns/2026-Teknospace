@@ -38,6 +38,7 @@ export default function Onboarding() {
   const { profile, completeOnboarding, addToast } = useApp()
   const [step, setStep] = useState(0)
   const [firstName, setFirstName] = useState(profile?.firstName || '')
+  const [situation, setSituation] = useState(profile?.situation || '')
   const [level, setLevel] = useState(profile?.level || '')
   const [interests, setInterests] = useState(profile?.interests || [])
   const [error, setError] = useState('')
@@ -58,8 +59,8 @@ export default function Onboarding() {
       setError(fr.onboarding.requiredName)
       return
     }
-    if (step === 1 && !level) {
-      setError(fr.onboarding.requiredLevel)
+    if (step === 1 && (!situation || !level)) {
+      setError(!situation ? 'Choisis ta situation académique.' : fr.onboarding.requiredLevel)
       return
     }
     if (step === 2) {
@@ -69,7 +70,7 @@ export default function Onboarding() {
       }
       setSaving(true)
       try {
-        await completeOnboarding({ firstName: firstName.trim(), level, interests })
+        await completeOnboarding({ firstName: firstName.trim(), situation, level, interests })
         navigate('/tableau-de-bord')
       } catch (apiError) {
         setError(apiError.message || 'Impossible d’enregistrer le profil.')
@@ -179,7 +180,34 @@ export default function Onboarding() {
                   </span>
                   <h2 className="mt-4 font-title text-xl font-bold leading-tight text-text sm:text-2xl">{fr.onboarding.stepLevel}</h2>
                   <p className="mt-1.5 text-sm text-muted sm:text-base">{fr.onboarding.stepLevelHint}</p>
-                  <div className="mt-5 grid grid-cols-1 min-[380px]:grid-cols-2 gap-[8px]" role="radiogroup" aria-label={fr.onboarding.stepLevel}>
+                  <div className="mt-5" role="radiogroup" aria-label={fr.profile.situation}>
+                    <p className="mb-1.5 text-sm font-semibold text-text-soft">{fr.profile.situation}</p>
+                    <div className="grid grid-cols-1 gap-[8px]">
+                      {fr.profile.situations.map((item) => (
+                        <button
+                          key={item.id}
+                          type="button"
+                          role="radio"
+                          aria-checked={situation === item.id}
+                          onClick={() => {
+                            setSituation(item.id)
+                            setError('')
+                          }}
+                          className={`min-h-[44px] rounded-xl border px-[12px] py-[8px] text-left transition-colors ${
+                            situation === item.id
+                              ? 'border-primary bg-primary-soft'
+                              : 'border-line bg-surface hover:border-primary-muted hover:bg-surface-2'
+                          }`}
+                        >
+                          <span className="flex items-center justify-between gap-2">
+                            <span className="font-title text-sm font-semibold text-text">{item.label}</span>
+                            {situation === item.id && <CheckCircle2 size={15} className="shrink-0 text-primary" aria-hidden="true" />}
+                          </span>
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                  <div className="mt-4 grid grid-cols-1 min-[380px]:grid-cols-2 gap-[8px]" role="radiogroup" aria-label={fr.onboarding.stepLevel}>
                     {fr.onboarding.levels.map((item) => (
                       <button
                         key={item.id}

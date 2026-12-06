@@ -34,6 +34,7 @@ import {
   getGuideChecklist,
   getNotifications,
   getResourceViews,
+  getRoadmap,
   getSavedSeries,
   getStoredTheme,
   loadValue,
@@ -45,6 +46,7 @@ import {
   setComparedSeries,
   setGuideChecklist,
   setNotifications,
+  setRoadmap,
   setSavedSeries,
   setStoredTheme,
 } from '../lib/storage'
@@ -76,6 +78,7 @@ function profileFromUser(user) {
     photoURL: user.photoURL || '',
     authProvider: user.authProvider || 'local',
     role: user.role,
+    situation: user.situation || '',
     level: user.level || '',
     region: user.region || '',
     department: user.department || '',
@@ -121,6 +124,7 @@ export function AppProvider({ children }) {
   const [savedSeriesIds, setSavedSeriesIdsState] = useState(() => getSavedSeries())
   const [comparedSeriesIds, setComparedSeriesIdsState] = useState(() => getComparedSeries())
   const [assessment, setAssessmentState] = useState(null)
+  const [roadmap, setRoadmapState] = useState(() => getRoadmap())
   const [checklist, setChecklistState] = useState(() => getGuideChecklist())
   const [notificationPrefs, setNotificationPrefsState] = useState(() => getNotifications())
   const [activity, setActivity] = useState(() => getActivity())
@@ -137,7 +141,8 @@ export function AppProvider({ children }) {
   const series = useMemo(
     () => [
       ...(filieresData.series_generales || []).map((item) => ({ ...item, type: 'generale' })),
-      ...(filieresData.series_technologiques || []).map((item) => ({ ...item, type: 'technologique' })),
+      // Anciennes séries technologiques (STI/STT/STDR/STMS/SI) retirées de l'affichage :
+      // elles restent dans filieres.json mais ne sont plus présentées comme filières du secondaire.
       ...(filieresData.filiere_pedagogique ? [{ ...filieresData.filiere_pedagogique, type: 'pedagogique' }] : []),
     ],
     [filieresData],
@@ -446,6 +451,7 @@ export function AppProvider({ children }) {
   const updateProfile = useCallback(async (patch) => {
     const data = await api.put('/auth/profile', {
       firstName: patch.firstName,
+      situation: patch.situation,
       level: patch.level,
       region: patch.region,
       department: patch.department,
@@ -669,6 +675,32 @@ export function AppProvider({ children }) {
     persistJourneyToCloud(savedSeriesIds, comparedSeriesIds, [])
   }, [savedSeriesIds, comparedSeriesIds, persistJourneyToCloud])
 
+  const saveRoadmap = useCallback((roadmap) => {
+    setRoadmapState(roadmap)
+    setRoadmap(roadmap)
+    return roadmap
+  }, [])
+
+  const toggleRoadmapStep = useCallback((stepId) => {
+    setRoadmapState((current) => {
+      if (!current) return current
+      const next = {
+        ...current,
+        steps: (current.steps || []).map((step) => (step.id === stepId ? { ...step, done: !step.done } : step)),
+      }
+      setRoadmap(next)
+      return next
+    })
+  }, [])
+
+  const updateRoadmapObjective = useCallback((objective) => {
+    setRoadmapState((current) => {
+      const next = current ? { ...current, objective } : { objective, situation: '', domain: '', steps: [] }
+      setRoadmap(next)
+      return next
+    })
+  }, [])
+
   const updateNotificationPrefs = useCallback((prefs) => {
     setNotificationPrefsState(prefs)
     setNotifications(prefs)
@@ -802,6 +834,10 @@ export function AppProvider({ children }) {
       assessment,
       saveAssessmentResult,
       resetAssessment,
+      roadmap,
+      saveRoadmap,
+      toggleRoadmapStep,
+      updateRoadmapObjective,
       checklist,
       toggleChecklistItem,
       resetChecklist,
@@ -830,7 +866,7 @@ export function AppProvider({ children }) {
       refreshMyResources, refreshCatalog, refreshAdminResources, refreshPreview, savedResourceIds, toggleSavedResource,
       themeMode, setTheme, language, setLanguage, comparedResourceIds, toggleComparedResource,
       savedSeriesIds, comparedSeriesIds, toggleSavedSeries, toggleComparedSeries, setComparedSeriesSelection,
-      assessment, saveAssessmentResult, resetAssessment, checklist, toggleChecklistItem, resetChecklist,
+      assessment, saveAssessmentResult, resetAssessment, roadmap, saveRoadmap, toggleRoadmapStep, updateRoadmapObjective, checklist, toggleChecklistItem, resetChecklist,
       notificationPrefs, updateNotificationPrefs, activity, resourceViews, viewResource, reports, reportAssistant,
       eraseLocalPreferences, deleteAllUserData, syncEduMapsFavorites, addToast, dismissToast,
     ],

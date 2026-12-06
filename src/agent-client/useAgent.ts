@@ -185,6 +185,7 @@ function loadInitialThreads(): { threads: AgentThread[]; activeId: string } {
 function buildAnonymizedProfile(profile: Record<string, unknown> | null) {
   if (!profile) return null
   const payload = {
+    situation: typeof profile.situation === 'string' ? profile.situation : '',
     level: typeof profile.level === 'string' ? profile.level : '',
     department: typeof profile.department === 'string' ? profile.department : '',
     commune: typeof profile.commune === 'string' ? profile.commune : '',

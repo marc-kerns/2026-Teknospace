@@ -8,14 +8,12 @@ import {
   Compass,
   FileText,
   ListChecks,
-  Wrench,
 } from 'lucide-react'
 import { fr } from '../i18n/fr'
 
 const LINKS = [
   { to: '/filieres', label: fr.filieres.overview.cardOverview, icon: BookOpenCheck, end: true },
   { to: '/filieres/choisir', label: fr.filieres.overview.cardChoose, icon: Compass },
-  { to: '/filieres/technologiques', label: fr.filieres.overview.cardTech, icon: Wrench },
   { to: '/filieres/comparateur', label: fr.filieres.overview.cardCompare, icon: Columns3 },
   { to: '/filieres/guide', label: fr.filieres.overview.cardGuide, icon: ListChecks },
   { to: '/filieres/sources', label: fr.filieres.overview.cardSources, icon: FileText },

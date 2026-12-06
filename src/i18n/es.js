@@ -142,7 +142,83 @@ export const es = {
     allCategories: 'Todas las categorías',
   },
 
+  roadmap: {
+    eyebrow: 'Mi hoja de ruta',
+    title: 'Tu recorrido, paso a paso',
+    copy: 'Convierte tu objetivo en un plan de acción concreto. Tus recomendaciones siguen siendo pistas, nunca garantías.',
+    emptyTitle: 'Crea tu primera hoja de ruta',
+    emptyCopy: 'Define un objetivo claro. El asesor IA puede ayudarte a precisarlo y estructurarlo.',
+    talkCta: 'Hablar con el asesor',
+    objectiveLabel: 'Tu objetivo principal *',
+    objectivePlaceholder: 'Ej. estudiar informática, formarme en costura, aprender inglés…',
+    domainLabel: 'Área u orientación (opcional)',
+    domainPlaceholder: 'Ej. informática, salud, gestión, idiomas…',
+    createCta: 'Crear mi hoja de ruta',
+    domain: 'Área',
+    editObjective: 'Editar objetivo',
+    reset: 'Reiniciar',
+    save: 'Guardar',
+    cancel: 'Cancelar',
+    progress: 'Progreso',
+    stepsTitle: 'Etapas del recorrido',
+    stepsCount: '{done} / {total} etapas',
+    exploreEduMaps: 'Explorar EduMaps',
+    askAdvice: 'Pedir consejo',
+    step1: 'Precisar tu objetivo: {domain}',
+    step2: 'Explorar las formaciones e instituciones correspondientes',
+    step3: 'Comparar 2 o 3 opciones pertinentes',
+    step4: 'Elegir una vía y preparar los trámites (expediente, fechas, costes)',
+    step5: 'Seguir tu progreso y ajustar tu recorrido',
+    step2_fini: 'Descubrir universidades, escuelas técnicas y escuelas de idiomas en EduMaps',
+    step2_univ: 'Explorar especializaciones y formaciones complementarias',
+    step2_apprentissage: 'Encontrar cursos, documentaciones y recursos para aprender',
+  },
+  explorer: {
+    eyebrow: 'Explorar',
+    title: 'Explora la formación superior en Haití',
+    finiSecondaireCopy:
+      'Descubre directamente las universidades, las escuelas técnicas y profesionales y las escuelas de idiomas, y explora las formaciones superiores a tu alcance.',
+    universiteCopy:
+      'Explora especializaciones, formaciones complementarias y recursos para continuar tus estudios.',
+    diplomeCopy:
+      'Descubre posibilidades de perfeccionamiento, especialización y certificación.',
+    apprentissageCopy:
+      'Descubre cursos, documentaciones, libros y vídeos para aprender a tu ritmo.',
+    categories: {
+      universites: {
+        label: 'Universidades y educación superior',
+        hint: 'Universidades, facultades, institutos y escuelas superiores especializadas',
+      },
+      techniques: {
+        label: 'Escuelas técnicas y profesionales',
+        hint: 'CFP, escuelas técnicas, informática, oficios y formaciones cortas',
+      },
+      langues: {
+        label: 'Escuelas de idiomas',
+        hint: 'Inglés, francés, español, criollo haitiano',
+      },
+    },
+    countUnit: 'establecimientos listados',
+    ctaMap: 'Abrir el mapa EduMaps',
+    ctaResources: 'Explorar recursos',
+    ctaFilieres: 'Ver las series del secundario',
+    ctaChat: 'Pedir consejo',
+    disclaimer:
+      'La información de EduMaps es documental y se verifica cuando es posible. Los costes y requisitos deben confirmarse con el establecimiento.',
+  },
   home: {
+    audiences: {
+      eyebrow: '¿Para quién?',
+      title: 'EDUPATH te acompaña, sea cual sea tu situación',
+      copy: 'Un compañero de orientación y aprendizaje que crece contigo, del secundario a la vida profesional.',
+      items: [
+        { title: 'Estoy en el secundario', copy: 'Descubre las cuatro series (SMP, SVT, SES, LLA) y prepara tu orientación.', to: '/filieres', cta: 'Explorar series' },
+        { title: 'He terminado el secundario', copy: 'Encuentra una universidad, una escuela técnica o una escuela de idiomas.', to: '/edumaps', cta: 'Descubrir establecimientos' },
+        { title: 'Soy estudiante', copy: 'Explora especializaciones y recursos para continuar tus estudios.', to: '/ressources', cta: 'Explorar recursos' },
+        { title: 'Soy titulado', copy: 'Perfecciónate, certifícate y abre nuevas posibilidades.', to: '/chat', cta: 'Pedir consejo' },
+        { title: 'Quiero aprender', copy: 'Desarrolla nuevas competencias con cursos, libros y vídeos.', to: '/ressources', cta: 'Aprender ahora' },
+      ],
+    },
     statsLabel: 'Cifras clave',
     builtTitle: 'Diseñado con los estudiantes.',
     builtText: 'Sin veredicto automático, sin promesa de admisión.',
@@ -202,13 +278,23 @@ export const es = {
         { number: '03', title: 'Prepara tu conversación', text: 'Llega con preguntas precisas ante un orientador, un profesor o tu familia.' },
       ],
     },
-    filieresTeaser: {
-      eyebrow: 'Nuevo Secundario',
-      title: 'Una serie no define toda tu vida. Pero abre puertas.',
-      copy: 'Comprende las cuatro series generales y las cinco series tecnológicas anunciadas por el MENFP.',
-      cta: 'Entender las series',
-      compare: 'Comparar las series lado a lado',
-      techCta: 'Ver las 5 series tecnológicas',
+    pathways: {
+      eyebrow: 'Tu recorrido',
+      title: 'Tu recorrido empieza aquí.',
+      copy:
+        'Tanto si sigues en el secundario como si ya lo has terminado, EDUPATH te ayuda a descubrir las oportunidades que corresponden a tus ambiciones.',
+      cardSecondary: {
+        title: 'Estoy en el Nuevo Secundario',
+        copy: 'Descubre las cuatro series, sus materias, sus salidas y las posibilidades que abren.',
+        cta: 'Explorar las series',
+      },
+      cardPostSecondary: {
+        title: 'He terminado el secundario',
+        copy:
+          'Explora universidades, formación profesional, escuelas de idiomas y formas de continuar tus estudios.',
+        cta: 'Descubrir las formaciones',
+        tags: ['Universidades', 'Escuelas técnicas', 'Idiomas'],
+      },
     },
     quote: {
       text: '«La orientación no es un examen. Es una conversación que empieza por: ¿qué te interesa?»',
@@ -649,6 +735,15 @@ export const es = {
     sectionData: 'Mi cuenta',
     sectionAdmin: 'Administración',
     firstName: 'Nombre',
+    situation: 'Situación académica',
+    situations: [
+      { id: 'ns3', label: 'Estoy en NS3', short: 'NS3' },
+      { id: 'ns4', label: 'Estoy en NS4', short: 'NS4' },
+      { id: 'fini_secondaire', label: 'He terminado el secundario', short: 'Después del secundario' },
+      { id: 'universite', label: 'Estoy en la universidad', short: 'Estudiante' },
+      { id: 'diplome', label: 'He terminado mis estudios superiores', short: 'Titulado' },
+      { id: 'apprentissage', label: 'Quiero aprender o perfeccionarme', short: 'Aprendizaje' },
+    ],
     level: 'Nivel',
     region: 'Región',
     interests: 'Intereses',

@@ -187,6 +187,16 @@ export default function Dashboard() {
   const hasRecordedActivity = weeklyActivity.some((week) => week.actions > 0)
 
   const nextStep = (() => {
+    const situation = profile?.situation || ''
+    if (situation && situation !== 'ns3' && situation !== 'ns4') {
+      return {
+        title: 'Découvre tes prochaines possibilités',
+        copy: 'Explore les établissements, formations et ressources adaptés à ta situation actuelle.',
+        cta: 'Explorer EduMaps',
+        to: '/edumaps',
+        icon: MapPin,
+      }
+    }
     if (!profile?.onboardingComplete) {
       return {
         title: 'Personnalise ton parcours en 3 étapes',
@@ -258,6 +268,19 @@ export default function Dashboard() {
   }
 
   const heroSummary = useMemo(() => {
+    const situation = profile?.situation || ''
+    if (situation && situation !== 'ns3' && situation !== 'ns4') {
+      const label = fr.profile.situations.find((s) => s.id === situation)?.label || ''
+      const focus =
+        situation === 'fini_secondaire'
+          ? 'universités, écoles techniques et formations supérieures'
+          : situation === 'universite'
+            ? 'spécialisations, formations complémentaires et ressources'
+            : situation === 'diplome'
+              ? 'possibilités de perfectionnement et de certification'
+              : 'cours, livres, vidéos et documentations'
+      return `${label} · Découvre des ${focus} adaptés à ton profil.`
+    }
     if (assessmentSeries.length > 0) {
       return `Questionnaire complété : ${assessmentSeries.map((s) => s.sigle).join(', ')} ressortent en priorité pour ton profil.`
     }
@@ -265,7 +288,7 @@ export default function Dashboard() {
       return `${pistesTotal} pistes détectées selon ton profil · séries suggérées : ${pistes.series.map((s) => s.sigle).join(', ')}.`
     }
     return 'Centralise tes séries NS, tes établissements favoris sur EduMaps, tes bourses et ton avancement au même endroit.'
-  }, [assessmentSeries, pistes.series, pistesTotal])
+  }, [profile?.situation, assessmentSeries, pistes.series, pistesTotal])
 
   const NextIcon = nextMilestone ? nextStep.icon : CheckCircle2
 

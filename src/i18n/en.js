@@ -143,7 +143,83 @@ export const en = {
     allCategories: 'All categories',
   },
 
+  roadmap: {
+    eyebrow: 'My roadmap',
+    title: 'Your journey, step by step',
+    copy: 'Turn your goal into a concrete action plan. Your recommendations remain suggestions, never guarantees.',
+    emptyTitle: 'Create your first roadmap',
+    emptyCopy: 'Set a clear goal. The AI advisor can help you refine and structure it.',
+    talkCta: 'Talk to the advisor',
+    objectiveLabel: 'Your main goal *',
+    objectivePlaceholder: 'E.g. study computer science, train in sewing, learn English…',
+    domainLabel: 'Field or orientation (optional)',
+    domainPlaceholder: 'E.g. IT, health, management, languages…',
+    createCta: 'Create my roadmap',
+    domain: 'Field',
+    editObjective: 'Edit goal',
+    reset: 'Reset',
+    save: 'Save',
+    cancel: 'Cancel',
+    progress: 'Progress',
+    stepsTitle: 'Journey steps',
+    stepsCount: '{done} / {total} steps',
+    exploreEduMaps: 'Explore EduMaps',
+    askAdvice: 'Ask for advice',
+    step1: 'Clarify your goal: {domain}',
+    step2: 'Explore the corresponding training and institutions',
+    step3: 'Compare 2 to 3 relevant options',
+    step4: 'Choose a path and prepare the steps (application, dates, fees)',
+    step5: 'Track your progress and adjust your journey',
+    step2_fini: 'Discover universities, technical schools and language schools on EduMaps',
+    step2_univ: 'Explore specialisations and complementary training',
+    step2_apprentissage: 'Find courses, documentations and resources to learn',
+  },
+  explorer: {
+    eyebrow: 'Explore',
+    title: 'Explore higher education in Haiti',
+    finiSecondaireCopy:
+      'Discover universities, technical and vocational schools and language schools directly, then explore the higher education options open to you.',
+    universiteCopy:
+      'Explore specialisations, complementary training and resources to continue your studies.',
+    diplomeCopy:
+      'Discover opportunities for upskilling, specialisation and certification.',
+    apprentissageCopy:
+      'Discover courses, documentations, books and videos to learn at your own pace.',
+    categories: {
+      universites: {
+        label: 'Universities & higher education',
+        hint: 'Universities, faculties, institutes and specialised graduate schools',
+      },
+      techniques: {
+        label: 'Technical & vocational schools',
+        hint: 'VTC, technical schools, IT, trades and short courses',
+      },
+      langues: {
+        label: 'Language schools',
+        hint: 'English, French, Spanish, Haitian Creole',
+      },
+    },
+    countUnit: 'listed institutions',
+    ctaMap: 'Open the EduMaps map',
+    ctaResources: 'Explore resources',
+    ctaFilieres: 'See secondary school tracks',
+    ctaChat: 'Ask for advice',
+    disclaimer:
+      'EduMaps information is documentary and verified where possible. Fees and requirements must be confirmed with the institution.',
+  },
   home: {
+    audiences: {
+      eyebrow: 'Who is it for?',
+      title: 'EDUPATH supports you, whatever your situation',
+      copy: 'An orientation and learning companion that grows with you, from secondary school to professional life.',
+      items: [
+        { title: 'I am in secondary school', copy: 'Discover the four tracks (SMP, SVT, SES, LLA) and prepare your orientation.', to: '/filieres', cta: 'Explore tracks' },
+        { title: 'I have finished secondary school', copy: 'Find a university, a technical school or a language school.', to: '/edumaps', cta: 'Discover institutions' },
+        { title: 'I am a student', copy: 'Explore specialisations and resources to continue your studies.', to: '/ressources', cta: 'Explore resources' },
+        { title: 'I am a graduate', copy: 'Improve your skills, get certified and open new possibilities.', to: '/chat', cta: 'Ask for advice' },
+        { title: 'I want to learn', copy: 'Develop new skills with courses, books and videos.', to: '/ressources', cta: 'Start learning' },
+      ],
+    },
     statsLabel: 'Key figures',
     builtTitle: 'Designed with students.',
     builtText: 'No automatic verdict, no promise of admission.',
@@ -203,13 +279,23 @@ export const en = {
         { number: '03', title: 'Prepare your conversation', text: 'Arrive with precise questions for a counsellor, a teacher or your family.' },
       ],
     },
-    filieresTeaser: {
-      eyebrow: 'New Secondary',
-      title: 'A series does not define your whole life. But it opens doors.',
-      copy: 'Understand the four general series and the five technical series announced by the MENFP.',
-      cta: 'Understand the series',
-      compare: 'Compare series side by side',
-      techCta: 'See the 5 technical series',
+    pathways: {
+      eyebrow: 'Your journey',
+      title: 'Your journey starts here.',
+      copy:
+        'Whether you are still in secondary school or have already finished, EDUPATH helps you discover the opportunities that match your ambitions.',
+      cardSecondary: {
+        title: 'I am in New Secondary',
+        copy: 'Discover the four tracks, their subjects, their career prospects and the opportunities they open up.',
+        cta: 'Explore the tracks',
+      },
+      cardPostSecondary: {
+        title: 'I have finished secondary school',
+        copy:
+          'Explore universities, vocational training, language schools and ways to continue your studies.',
+        cta: 'Discover the programmes',
+        tags: ['Universities', 'Technical schools', 'Languages'],
+      },
     },
     quote: {
       text: '"Guidance is not an exam. It is a conversation that starts with: what interests you?"',
@@ -649,6 +735,15 @@ export const en = {
     sectionData: 'My account',
     sectionAdmin: 'Administration',
     firstName: 'First name',
+    situation: 'Academic situation',
+    situations: [
+      { id: 'ns3', label: 'I am in NS3', short: 'NS3' },
+      { id: 'ns4', label: 'I am in NS4', short: 'NS4' },
+      { id: 'fini_secondaire', label: 'I have finished secondary school', short: 'After secondary' },
+      { id: 'universite', label: 'I am currently at university', short: 'Student' },
+      { id: 'diplome', label: 'I have finished higher education', short: 'Graduate' },
+      { id: 'apprentissage', label: 'I want to learn or improve my skills', short: 'Learning' },
+    ],
     level: 'Level',
     region: 'Region',
     interests: 'Interests',

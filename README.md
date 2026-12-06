@@ -3,11 +3,14 @@
 > **Frontier (Ayiti AI 2026) : « Agents pour l'économie réelle »**
 > **Thème : « L'IA au-delà des conditions idéales »**
 
-TeknoSpace aide les élèves du secondaire en Haïti à choisir leur série au Nouveau
-Secondaire, à explorer les universités, les formations et les bourses, et à préparer
-leur avenir — **même sans connexion stable ni courant**. Notre réponse au thème est la
-résilience : le site fonctionne hors ligne (PWA), se resynchronise au retour du réseau,
-et reste léger pour les petits téléphones.
+TeknoSpace accompagne les élèves du Nouveau Secondaire (choix des quatre filières
+SMP, SVT, SES, LLA) **et les personnes qui ont déjà terminé le secondaire** :
+étudiants, diplômés et personnes souhaitant apprendre ou se perfectionner. La
+plateforme s'adapte à la situation académique de chacun — filières, universités,
+écoles techniques et professionnelles, écoles de langues, formations et bourses —
+pour préparer son avenir **même sans connexion stable ni courant**. Notre réponse au
+thème est la résilience : le site fonctionne hors ligne (PWA), se resynchronise au
+retour du réseau, et reste léger pour les petits téléphones.
 
 ---
 
@@ -16,6 +19,7 @@ et reste léger pour les petits téléphones.
 - **Frontend** : React 18 + Vite + Tailwind (`.jsx`), PWA (service worker), 4 langues.
 - **Cartographie (EduMaps)** : MapLibre GL JS (`maplibre-gl`) 2D/3D, géocodage Nominatim, découverte OSM Overpass et itinéraires OSRM.
 - **Backend** : fonctions serverless Vercel (`api/`) — Node (également servies en local via le middleware Vite sur `/api/*`).
+- **Conseiller IA** : DeepSeek (`deepseek-chat`, compatible OpenAI) pour une orientation adaptative selon le profil ; recherche Web **Tavily** (clé côté serveur) pour retrouver des ressources réelles (cours, documentations, livres, vidéos).
 - **Base de données** : Neon PostgreSQL (via `@neondatabase/serverless`).
 - **Auth admin** : cookie httpOnly signé (HMAC-SHA256) + mot de passe haché (`bcryptjs`).
 
@@ -94,7 +98,8 @@ admin sont persistantes.
 4. Configurez les variables d’environnement :
    - `DATABASE_URL` (créée par l'intégration Neon)
    - `SESSION_SECRET` (valeur aléatoire d’au moins 32 caractères)
-   - `GEMINI_API_KEY` (optionnel, pour l'assistant IA)
+   - `DEEPSEEK_API_KEY` (conseiller IA, fournisseur DeepSeek `deepseek-chat`)
+   - `TAVILY_API_KEY` et `WEB_SEARCH_PROVIDER=tavily` (recherche Web réelle du conseiller)
 5. Définissez `ADMIN_USERNAME` et un `ADMIN_PASSWORD` aléatoire d’au moins 12 caractères
    dans l’environnement utilisé pour le seed.
 6. Déployez, puis exécutez le seed **une fois** avec `DATABASE_URL` et `ADMIN_PASSWORD`
@@ -118,7 +123,12 @@ api/                     # Fonctions serverless Vercel (backend)
   resources/categories.js
   team.js                #   équipe (GET public + CRUD admin)
   admin/                 #   stats, audit, users
-  chat.js                #   assistant IA (Gemini, clé côté serveur)
+  chat.js                #   assistant IA (héritage Gemini, clé côté serveur)
+ts-agent-01/             # Conseiller IA adaptatif (DeepSeek + recherche Tavily)
+  agent/                 #   orchestration, prompt système, garde-fous (anti-fuite)
+  tools/                 #   searchWeb.ts (recherche Tavily), outils du brain
+  api/agent.ts           #   route /api/agent (profil anonymisé + validation)
+  tests/                 #   tests unitaires (node --test)
 server/                  # Code partagé (non servi)
   db.js                  #   adaptateur Neon (pool)
   auth.js                #   session HMAC + bcrypt
@@ -132,7 +142,7 @@ src/
     edumaps/             # EduMapsCanvas, Sidebar, Search, Sheet, CompareModal, NavigationHud
   data/
     demo/*.json          # données de seed (filières + ressources)
-    edumaps/             # départements, catégories, 54 établissements en Haïti
+    edumaps/             # départements, 3 catégories, 64 établissements en Haïti
   lib/
     api.js               # bascule auto online/offline
     httpApi.js           # client HTTP réel (avec repli démo)
@@ -142,6 +152,7 @@ src/
   pages/
     Home.jsx             # page d'atterrissage (Horizon IA)
     EduMaps.jsx          # carte interactive 2D/3D des établissements (Haïti)
+    Roadmap.jsx          # « Ma feuille de route » (objectif + étapes, persistance locale)
     Admin.jsx            # espace administrateur
 ```
 
@@ -320,13 +331,35 @@ par Git ne font pas partie de cet inventaire.
 ## EduMaps Haïti (`/edumaps` et `/carte`)
 
 - **Carte 2D/3D** : propulsée par MapLibre GL JS avec verrouillage géographique sur Haïti et worker local compatible Vite dev/build.
-- **Catalogue & filtres** : 10 départements, 10 catégories et 54 établissements (statut vérifié, partiel ou à vérifier).
+- **Catalogue & filtres** : 10 départements, 3 catégories (universités, écoles techniques & professionnelles, écoles de langues) et 64 établissements (statut vérifié, partiel ou à vérifier).
 - **Découverte & navigation** : recherche Nominatim, points d'intérêt OSM Overpass, calcul d'itinéraires multi-modes OSRM avec guidage pas à pas, comparateur, favoris locaux et partage.
+
+## Profils & parcours d'orientation
+
+La situation académique de l'utilisateur (`ns3`, `ns4`, `fini_secondaire`,
+`universite`, `diplome`, `apprentissage`) est la **source de vérité** du profil :
+toute modification se propage immédiatement (sans rechargement) vers l'accueil,
+Explorer (`/filieres`), le tableau de bord, le comparateur et le conseiller IA.
+
+- **Explorer adaptatif** : les élèves du Nouveau Secondaire découvrent les quatre
+  filières (SMP, SVT, SES, LLA) ; les profils post-secondaires voient directement
+  les universités, écoles techniques et écoles de langues.
+- **Tableau de bord personnalisé** : bienvenue, résumé, objectifs, recommandations,
+  progression, ressources enregistrées et prochaine action — adaptés à la situation.
+- **Ma feuille de route** (`/feuille-de-route`) : objectif, étapes, compétences,
+  formations et ressources ; progression enregistrée localement et reprise après
+  reconnexion.
+- **Comparateur** : les quatre filières pour le secondaire, plus un accès EduMaps /
+  conseiller pour les profils post-secondaires.
+- **Questionnaire d'intérêts** : enrichit le profil et alimente les recommandations
+  du conseiller, sans jamais imposer une orientation.
 
 ## Sources des données
 
-- **Filières** : SVT, SMP, SES, LLA (documentées) ; STI, STT, STDR, STMS, SI (annoncées
-  par le MENFP en sept. 2024). Source : MENFP <https://menfp.gouv.ht/>.
+- **Filières** : les quatre séries générales **SVT, SMP, SES, LLA** sont présentées
+  dans l'expérience utilisateur (les séries technologiques STI, STT, STDR, STMS, SI,
+  annoncées par le MENFP en sept. 2024, restent conservées dans les données sans être
+  mises en avant). Source : MENFP <https://menfp.gouv.ht/>.
 - **Ressources** : universités, formations, bourses, emploi — datées et sourcées
   (vérifiées le 08/11/2026).
 

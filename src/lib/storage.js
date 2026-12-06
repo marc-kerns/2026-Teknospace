@@ -18,6 +18,7 @@ export const STORAGE_KEYS = {
   comparedSeries: 'compared-series',
   assessment: 'assessment',
   guideChecklist: 'guide-checklist',
+  roadmap: 'roadmap',
   notifications: 'notifications',
   resourceAdmin: 'resource-admin',
   categories: 'categories',
@@ -100,6 +101,9 @@ export const setComparedSeries = (ids) => saveValue(STORAGE_KEYS.comparedSeries,
 /* === QUESTIONNAIRE === */
 export const getAssessment = () => loadValue(STORAGE_KEYS.assessment, null)
 export const setAssessment = (assessment) => saveValue(STORAGE_KEYS.assessment, assessment)
+
+export const getRoadmap = () => loadValue(STORAGE_KEYS.roadmap, null)
+export const setRoadmap = (roadmap) => saveValue(STORAGE_KEYS.roadmap, roadmap)
 
 /* === GUIDE DE CHOIX === */
 export const getGuideChecklist = () => loadValue(STORAGE_KEYS.guideChecklist, [])

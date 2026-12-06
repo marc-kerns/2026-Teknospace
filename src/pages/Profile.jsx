@@ -87,6 +87,7 @@ export default function Profile() {
   } = useApp()
   const [form, setForm] = useState({
     firstName: '',
+    situation: '',
     level: '',
     region: 'port-au-prince',
     department: 'ouest',
@@ -105,6 +106,7 @@ export default function Profile() {
     const nextDepartment = profile.department || REGION_TO_DEPT[nextRegion] || ''
     setForm({
       firstName: profile.firstName || '',
+      situation: profile.situation || '',
       level: profile.level || '',
       region: nextRegion,
       department: nextDepartment,
@@ -217,6 +219,18 @@ export default function Profile() {
                 <div className="grid gap-[14px] sm:grid-cols-2 sm:gap-4">
                   <div><label htmlFor="profile-first" className="label">{fr.profile.firstName} *</label><input id="profile-first" className="input" value={form.firstName} onChange={(event) => updateField('firstName', event.target.value)} /></div>
                   <div><label htmlFor="profile-email" className="label">{fr.auth.email}</label><input id="profile-email" className="input" value={user?.email || 'Mode local (non connecté)'} readOnly disabled /></div>
+                  <div>
+                    <label htmlFor="profile-situation" className="label">{fr.profile.situation}</label>
+                    <Select
+                      id="profile-situation"
+                      value={form.situation}
+                      onChange={(value) => updateField('situation', value)}
+                      options={[
+                        { value: '', label: fr.profile.levelNotSet },
+                        ...fr.profile.situations.map((item) => ({ value: item.id, label: item.label })),
+                      ]}
+                    />
+                  </div>
                   <div>
                     <label htmlFor="profile-level" className="label">{fr.profile.level}</label>
                     <Select

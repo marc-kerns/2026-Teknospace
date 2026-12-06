@@ -17,6 +17,7 @@ import { SEARCH_SITE_TOOL_DEFINITION, SITE_PAGES, runSearchSiteTool } from '../t
 import { PROFILE_UPDATE_TOOL_DEFINITION, runProfileUpdateTool } from '../tools/profileUpdate.ts'
 import { SOLVE_MATH_LOGIC_TOOL_DEFINITION, runSolveMathLogicTool } from '../tools/solveMathLogic.ts'
 import { UI_ACTION_TOOL_DEFINITION, runUiActionTool } from '../tools/uiAction.ts'
+import { isWebSearchConfigured, searchWeb } from '../tools/searchWeb.ts'
 import { isMathOrLogicQuery } from '../../src/lib/mathLogicSolver.js'
 import { callLlmTurn, type LlmAdapter, type LlmMessage, type ToolDefinitionSpec } from './llm.ts'
 import { buildSystemPrompt, type PromptPageContext, type SanitizedStudentProfile } from './prompt.ts'
@@ -190,6 +191,20 @@ export function filterValidatedActions(candidates: AgentAction[], settings: Agen
   return retained
 }
 
+// [TSA:TOOL] Définition de l'outil search_web (recherche de ressources pédagogiques sur Internet).
+export const SEARCH_WEB_TOOL_DEFINITION: ToolDefinitionSpec = {
+  name: 'search_web',
+  description:
+    "Recherche des ressources pédagogiques RÉELLES sur Internet : documentations officielles, livres, cours en ligne, vidéos, tutoriels, articles scientifiques, certifications, plateformes éducatives. À utiliser uniquement lorsque l'élève demande des ressources d'apprentissage ou des informations à jour qui ne sont ni dans EduMaps ni dans TS-o1. Ne jamais inventer de titre ni de lien.",
+  parameters: {
+    type: 'object',
+    properties: {
+      query: { type: 'string', description: 'La requête de recherche (ex. "documentation officielle Python débutant", "cours en ligne cybersécurité").' },
+    },
+    required: ['query'],
+  },
+}
+
 // [TSA:TOOL] Construit la liste des outils autorisés pour le tour LLM en fonction des pouvoirs configurés.
 function buildActiveTools(settings: AgentSettings): ToolDefinitionSpec[] {
   const tools: ToolDefinitionSpec[] = [
@@ -200,6 +215,10 @@ function buildActiveTools(settings: AgentSettings): ToolDefinitionSpec[] {
     SOLVE_MATH_LOGIC_TOOL_DEFINITION,
     UI_ACTION_TOOL_DEFINITION,
   ]
+  // search_web n'est proposé que si Tavily est configuré côté serveur.
+  if (isWebSearchConfigured()) {
+    tools.push(SEARCH_WEB_TOOL_DEFINITION)
+  }
   if (settings.pouvoirs.peutModifierProfil) {
     tools.push(PROFILE_UPDATE_TOOL_DEFINITION)
   }
@@ -486,6 +505,19 @@ export async function runAgentOrchestrator(input: OrchestratorInput): Promise<Ag
       } else if (call.name === 'solve_math_logic') {
         // Aucune source artificielle "/assistant" ajoutée : seul un calcul déterministe a eu lieu.
         const res = runSolveMathLogicTool(call.args as { problem?: string }, settings)
+        messages.push({
+          role: 'tool',
+          toolCallId: call.id,
+          name: call.name,
+          content: wrapToolData(res),
+        })
+      } else if (call.name === 'search_web') {
+        const res = await searchWeb(String(call.args?.query || '').trim(), 5)
+        for (const r of res.results) {
+          if (isSafePublicWebUrl(r.url)) {
+            collectedSources.push({ titre: r.title, url: r.url, kind: 'resource' })
+          }
+        }
         messages.push({
           role: 'tool',
           toolCallId: call.id,

@@ -133,6 +133,7 @@ function sanitizeProfile(raw: unknown): SanitizedStudentProfile | null {
     Array.isArray(v) ? v.slice(0, 8).map((item) => cleanText(item, 60)).filter(Boolean) : []
 
   const sanitized: SanitizedStudentProfile = {
+    situation: cleanText(input.situation, 40),
     level: cleanText(input.level, 30),
     department: cleanText(input.department, 50),
     commune: cleanText(input.commune, 60),

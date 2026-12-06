@@ -48,6 +48,8 @@ import { PROFILE_LEVELS, scoreSeries } from '../data/scoring'
 import { fr } from '../i18n/fr'
 import { seriesStatusLabel, seriesStyle, seriesTypeLabel } from '../lib/display'
 import { categoryLabel, createSearchIndex, normalizeText, toDateLabel } from '../lib/search'
+import { EDUMAPS_CATEGORIES } from '../data/edumaps/categories'
+import { EDUMAPS_ESTABLISHMENTS } from '../data/edumaps/establishments'
 
 /* Données pédagogiques indicatives associées aux étapes NS1 -> NS4
    (illustrations de progression — jamais présentées comme un horaire officiel). */
@@ -221,6 +223,21 @@ export default function FiliereOverview() {
   } = useApp()
 
   const atelierRef = useRef(null)
+
+  /* Situation académique : les profils post-secondaires voient une expérience
+     Explorer dédiée (établissements / formations), les élèves du secondaire
+     voient le parcours des quatre filières. */
+  const situation = profile?.situation || ''
+  const isSecondary = !situation || situation === 'ns3' || situation === 'ns4'
+
+  const edumapsCategoryCounts = useMemo(() => {
+    const counts = {}
+    for (const est of EDUMAPS_ESTABLISHMENTS) {
+      const key = est.category || est.categories?.[0]
+      if (key) counts[key] = (counts[key] || 0) + 1
+    }
+    return counts
+  }, [])
 
   const etapes = filieresData?.organisation?.etapes || []
   const troncCommun = filieresData?.organisation?.tronc_commun || []
@@ -411,8 +428,71 @@ export default function FiliereOverview() {
         </div>
       </div>
 
-      <FilieresSubnav />
+      {isSecondary && <FilieresSubnav />}
 
+      {/* === 0. EXPLORATION ADAPTATIVE — PROFILS POST-SECONDAIRES === */}
+      {!isSecondary && (
+        <section aria-labelledby="explorer-postsecondaire-heading" className="space-y-5">
+          <div className="hero-canvas relative overflow-hidden rounded-[24px] p-[16px] text-white shadow-lift sm:p-6 md:p-8">
+            <HeroConstellationCanvas variant="stars" />
+            <div className="relative z-10">
+              <p className="flex flex-wrap items-center gap-[6px] text-xs font-semibold uppercase tracking-[0.12em] text-accent">
+                <Compass size={14} aria-hidden="true" />
+                {fr.explorer.eyebrow} · {fr.profile.situations.find((s) => s.id === situation)?.label || ''}
+              </p>
+              <h1 id="explorer-postsecondaire-heading" className="mt-2 font-title text-2xl sm:text-3xl lg:text-4xl font-bold leading-tight tracking-[-0.02em] text-balance">
+                {fr.explorer.title}
+              </h1>
+              <p className="mt-3 max-w-2xl text-sm sm:text-base leading-relaxed text-white/80">
+                {situation === 'fini_secondaire'
+                  ? fr.explorer.finiSecondaireCopy
+                  : situation === 'universite'
+                    ? fr.explorer.universiteCopy
+                    : situation === 'diplome'
+                      ? fr.explorer.diplomeCopy
+                      : fr.explorer.apprentissageCopy}
+              </p>
+            </div>
+          </div>
+
+          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3 md:gap-4">
+            {EDUMAPS_CATEGORIES.map((cat) => {
+              const CatIcon = cat.id === 'universites' ? GraduationCap : cat.id === 'techniques' ? Wrench : Globe
+              const count = edumapsCategoryCounts[cat.id] || 0
+              const label = fr.explorer.categories[cat.id]?.label || cat.label
+              const hint = fr.explorer.categories[cat.id]?.hint || cat.infoHint
+              return (
+                <Link
+                  key={cat.id}
+                  to="/edumaps"
+                  className="card group flex h-full flex-col p-[18px] transition-all duration-200 hover:-translate-y-1 hover:border-primary-muted hover:shadow-lift"
+                >
+                  <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-primary-soft text-primary">
+                    <CatIcon size={19} aria-hidden="true" />
+                  </span>
+                  <h2 className="mt-3 font-title text-base font-semibold text-text">{label}</h2>
+                  <p className="mt-1.5 text-sm leading-relaxed text-muted">{hint}</p>
+                  <p className="mt-3 text-sm font-semibold text-primary">
+                    {count} {fr.explorer.countUnit} <ArrowRight size={14} className="inline" aria-hidden="true" />
+                  </p>
+                </Link>
+              )
+            })}
+          </div>
+
+          <div className="flex flex-wrap gap-2">
+            <Link to="/edumaps" className="btn btn-primary">{fr.explorer.ctaMap}</Link>
+            <Link to="/ressources" className="btn btn-secondary">{fr.explorer.ctaResources}</Link>
+            <Link to="/chat" className="btn btn-ghost">{fr.explorer.ctaChat}</Link>
+            <Link to="/filieres" className="btn btn-ghost">{fr.explorer.ctaFilieres}</Link>
+          </div>
+
+          <p className="text-xs leading-relaxed text-muted">{fr.explorer.disclaimer}</p>
+        </section>
+      )}
+
+      {isSecondary && (
+        <>
       {/* === 1. HERO IMMERSIF AVEC SÉLECTEUR EXPRESS DES SÉRIES === */}
       <section className="hero-canvas relative overflow-hidden rounded-[24px] p-[16px] text-white shadow-lift sm:p-6 md:p-8">
         <HeroConstellationCanvas variant="stars" />
@@ -1588,6 +1668,9 @@ export default function FiliereOverview() {
             </div>
           </div>
         </div>
+      )}
+
+        </>
       )}
     </div>
   )

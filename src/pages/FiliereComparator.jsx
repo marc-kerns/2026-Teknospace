@@ -205,7 +205,7 @@ function ComparisonActions() {
 }
 
 export default function FiliereComparator() {
-  const { series, comparedSeriesIds, toggleComparedSeries, setComparedSeriesSelection, addToast } = useApp()
+  const { series, comparedSeriesIds, toggleComparedSeries, setComparedSeriesSelection, addToast, profile } = useApp()
   const comparable = series.filter((item) => item.type === 'generale' || item.type === 'technologique')
   const selected = comparedSeriesIds
     .map((id) => comparable.find((item) => item.id === id))
@@ -260,6 +260,21 @@ export default function FiliereComparator() {
       />
       <FilieresSubnav />
       <DisclaimerBanner tone="warning" className="mb-4">{fr.filieres.banner}</DisclaimerBanner>
+
+      {profile?.situation && profile.situation !== 'ns3' && profile.situation !== 'ns4' && (
+        <div className="mb-4 rounded-card border border-primary-muted bg-primary-soft p-4">
+          <p className="font-title text-sm font-semibold text-text">
+            {fr.profile.situations.find((s) => s.id === profile.situation)?.label || ''}
+          </p>
+          <p className="mt-1 text-sm leading-relaxed text-text-soft">
+            Pour comparer des établissements, formations ou domaines correspondant à ta situation, utilise la carte EduMaps (comparaison d'établissements) ou le conseiller IA. Le comparateur ci-dessous concerne les quatre filières du secondaire.
+          </p>
+          <div className="mt-2 flex flex-wrap gap-2">
+            <Link to="/edumaps" className="btn btn-primary btn-sm">Comparer sur EduMaps</Link>
+            <Link to="/chat" className="btn btn-secondary btn-sm">Demander au conseiller</Link>
+          </div>
+        </div>
+      )}
 
       <section className="card p-[16px] md:p-5" aria-labelledby="series-select-title">
         <div className="flex flex-wrap items-center justify-between gap-2">

@@ -1,7 +1,7 @@
 /* ==========================================================================
    Home.jsx — page d'atterrissage (marketing) TeknoSpace :
    header structuré + modale de connexion → hero interactif & contrasté →
-   réalité en Haïti → fonctionnalités → étapes → résilience → séries →
+   réalité en Haïti → fonctionnalités → étapes → résilience → parcours →
    équipe → FAQ → appel final → footer.
    ========================================================================== */
 import { useEffect, useRef, useState } from 'react'
@@ -28,7 +28,6 @@ import { api } from '../lib/api'
 import SiteHeader from '../components/SiteHeader'
 import SiteFooter from '../components/SiteFooter'
 import HeroConstellationCanvas from '../components/HeroConstellationCanvas'
-import { seriesStyle } from '../lib/display'
 import { safeHttpUrl } from '../lib/url'
 
 const revealCallbacks = typeof WeakMap !== 'undefined' ? new WeakMap() : null
@@ -394,6 +393,37 @@ export default function Home() {
         </div>
       </section>
 
+      {/* === POUR QUI ? — EDUPATH S'ADAPTE À CHAQUE PARCOURS === */}
+      <section className="mx-auto max-w-6xl px-[16px] py-12 md:px-[24px] md:py-16">
+        <Reveal className="mx-auto max-w-2xl text-center">
+          <p className="eyebrow">{fr.home.audiences.eyebrow}</p>
+          <h2 className="text-2xl md:text-3xl section-title mt-3">{fr.home.audiences.title}</h2>
+          <p className="section-copy mt-3">{fr.home.audiences.copy}</p>
+        </Reveal>
+        <div className="mt-8 grid gap-[14px] sm:grid-cols-2 lg:grid-cols-3 md:gap-4">
+          {fr.home.audiences.items.map((item, idx) => {
+            const Icon = [BookOpenCheck, MapPin, GraduationCap, Sparkles, Globe][idx % 5]
+            return (
+              <Reveal key={item.title} delay={idx * 70}>
+                <Link
+                  to={item.to}
+                  className="card group flex h-full flex-col p-[18px] transition-all duration-200 hover:-translate-y-1 hover:border-primary-muted hover:shadow-lift focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
+                >
+                  <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-primary-soft text-primary">
+                    <Icon size={19} aria-hidden="true" />
+                  </span>
+                  <h3 className="mt-3 font-title text-base font-semibold text-text">{item.title}</h3>
+                  <p className="mt-1.5 text-sm leading-relaxed text-muted">{item.copy}</p>
+                  <span className="mt-3 inline-flex items-center gap-1 text-sm font-semibold text-primary">
+                    {item.cta} <ArrowRight size={14} aria-hidden="true" />
+                  </span>
+                </Link>
+              </Reveal>
+            )
+          })}
+        </div>
+      </section>
+
       {/* === LA RÉALITÉ EN HAÏTI === */}
       <section className="mx-auto max-w-6xl px-[16px] py-12 md:px-[24px] md:py-16">
         <Reveal className="mx-auto max-w-2xl text-center">
@@ -517,47 +547,69 @@ export default function Home() {
         </div>
       </section>
 
-      {/* === SÉRIES === */}
+      {/* === TON PARCOURS === */}
       <section className="mx-auto max-w-6xl px-[16px] py-12 md:px-[24px] md:py-16">
         <Reveal className="mx-auto max-w-2xl text-center">
-          <p className="eyebrow">{fr.home.filieresTeaser.eyebrow}</p>
-          <h2 className="text-2xl md:text-3xl section-title mt-3">{fr.home.filieresTeaser.title}</h2>
-          <p className="section-copy mt-3">{fr.home.filieresTeaser.copy}</p>
+          <p className="eyebrow">{fr.home.pathways.eyebrow}</p>
+          <h2 className="text-2xl md:text-3xl section-title mt-3">{fr.home.pathways.title}</h2>
+          <p className="section-copy mt-3">{fr.home.pathways.copy}</p>
         </Reveal>
-        <div className="mt-8 grid gap-[12px] sm:grid-cols-2 lg:grid-cols-4">
-          {general.map((item, idx) => (
-            <Reveal key={item.id} delay={idx * 75}>
-              <Link
-                to={`/filieres/series/${item.id}`}
-                style={seriesStyle(item)}
-                className="group flex h-full items-start gap-3 rounded-xl border border-line bg-surface p-[16px] transition-all duration-200 hover:-translate-y-1 hover:border-[var(--series-color)] hover:shadow-soft"
-              >
-                <span
-                  className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl font-title text-xs font-bold transition-transform duration-200 group-hover:scale-105"
-                  style={{ backgroundColor: 'var(--series-soft)', color: 'var(--series-color)' }}
-                >
-                  {item.sigle}
-                </span>
-                <span className="min-w-0">
-                  <span className="block font-title text-sm font-semibold text-text">{item.nom}</span>
-                  <span className="mt-0.5 line-clamp-2 block text-xs leading-snug text-muted">{item.phrase}</span>
-                  <span className="mt-1.5 inline-flex items-center gap-1 text-xs font-semibold" style={{ color: 'var(--series-color)' }}>
-                    {fr.common.see} <ArrowRight size={11} className="transition-transform duration-200 group-hover:translate-x-1" aria-hidden="true" />
+        <div className="mt-8 grid gap-[14px] md:grid-cols-2 md:gap-4">
+          {/* Carte A — Nouveau Secondaire */}
+          <Reveal>
+            <Link
+              to="/filieres"
+              className="card group flex h-full flex-col p-[22px] sm:p-7 transition-all duration-200 hover:-translate-y-1 hover:border-primary-muted hover:shadow-lift"
+            >
+              <span className="flex h-11 w-11 items-center justify-center rounded-xl bg-primary-soft text-primary">
+                <BookOpenCheck size={21} aria-hidden="true" />
+              </span>
+              <div className="mt-4 flex flex-wrap gap-[6px]">
+                {general.map((item) => (
+                  <span
+                    key={item.id}
+                    className="rounded-md border border-line bg-surface-2 px-2 py-0.5 font-title text-xs font-bold text-text-soft"
+                  >
+                    {item.sigle}
                   </span>
-                </span>
-              </Link>
-            </Reveal>
-          ))}
+                ))}
+              </div>
+              <h3 className="mt-4 font-title text-lg font-semibold text-text">{fr.home.pathways.cardSecondary.title}</h3>
+              <p className="mt-2 text-sm leading-relaxed text-muted">{fr.home.pathways.cardSecondary.copy}</p>
+              <span className="mt-auto pt-6 inline-flex items-center gap-1.5 text-sm font-semibold text-primary">
+                {fr.home.pathways.cardSecondary.cta}{' '}
+                <ArrowRight size={15} className="transition-transform duration-200 group-hover:translate-x-1" aria-hidden="true" />
+              </span>
+            </Link>
+          </Reveal>
+          {/* Carte B — Après le secondaire */}
+          <Reveal delay={90}>
+            <Link
+              to="/edumaps"
+              className="card group flex h-full flex-col p-[22px] sm:p-7 transition-all duration-200 hover:-translate-y-1 hover:border-primary-muted hover:shadow-lift"
+            >
+              <span className="flex h-11 w-11 items-center justify-center rounded-xl bg-accent-soft text-on-accent">
+                <GraduationCap size={21} aria-hidden="true" />
+              </span>
+              <div className="mt-4 flex flex-wrap gap-[6px]">
+                {fr.home.pathways.cardPostSecondary.tags.map((tag) => (
+                  <span
+                    key={tag}
+                    className="rounded-md border border-line bg-surface-2 px-2 py-0.5 font-title text-xs font-bold text-text-soft"
+                  >
+                    {tag}
+                  </span>
+                ))}
+              </div>
+              <h3 className="mt-4 font-title text-lg font-semibold text-text">{fr.home.pathways.cardPostSecondary.title}</h3>
+              <p className="mt-2 text-sm leading-relaxed text-muted">{fr.home.pathways.cardPostSecondary.copy}</p>
+              <span className="mt-auto pt-6 inline-flex items-center gap-1.5 text-sm font-semibold text-primary">
+                {fr.home.pathways.cardPostSecondary.cta}{' '}
+                <ArrowRight size={15} className="transition-transform duration-200 group-hover:translate-x-1" aria-hidden="true" />
+              </span>
+            </Link>
+          </Reveal>
         </div>
-        <Reveal delay={200} className="mt-7 flex flex-wrap items-center justify-center gap-4 text-sm font-semibold">
-          <Link to="/filieres/comparateur" className="inline-flex items-center gap-1.5 text-primary hover:underline">
-            {fr.home.filieresTeaser.compare} <ArrowRight size={14} aria-hidden="true" />
-          </Link>
-          <span aria-hidden="true" className="text-muted">·</span>
-          <Link to="/filieres/technologiques" className="inline-flex items-center gap-1.5 text-text-soft hover:text-primary hover:underline">
-            {fr.home.filieresTeaser.techCta} <ArrowRight size={14} aria-hidden="true" />
-          </Link>
-        </Reveal>
       </section>
 
       {/* === ÉQUIPE === */}

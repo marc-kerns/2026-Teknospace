@@ -7,6 +7,7 @@
 import { type AgentSettings, DEFAULT_SETTINGS } from '../config/settings.defaults.ts'
 
 export interface SanitizedStudentProfile {
+  situation?: string
   level?: string
   department?: string
   commune?: string
@@ -86,14 +87,14 @@ export function buildSystemPrompt(
 
   // [TSA:PROMPT] Profil anonymisé (jamais de nom, email ou téléphone envoyé au modèle).
   const profileBlock = profile
-    ? `PROFIL ÉLÈVE ANONYMISÉ : niveau=${profile.level || 'non précisé'}, département=${profile.department || 'non précisé'}, commune=${profile.commune || 'non précisée'}, intérêts=[${(profile.interests || []).join(', ') || 'aucun'}], objectifs=[${(profile.goals || []).join(', ') || 'aucun'}], contraintes=[${(profile.constraints || []).join(', ') || 'aucune'}].`
+    ? `PROFIL ÉLÈVE ANONYMISÉ : situation=${profile.situation || 'non précisée'}, niveau=${profile.level || 'non précisé'}, département=${profile.department || 'non précisé'}, commune=${profile.commune || 'non précisée'}, intérêts=[${(profile.interests || []).join(', ') || 'aucun'}], objectifs=[${(profile.goals || []).join(', ') || 'aucun'}], contraintes=[${(profile.constraints || []).join(', ') || 'aucune'}].`
     : `PROFIL ÉLÈVE ANONYMISÉ : non encore renseigné.`
 
   const powersBlock = `POUVOIRS INTERFACE : carte=${pouvoirs.peutModifierCarte ? 'autorisée (ui_action map.*)' : 'interdite'}, navigation_site=${'autorisée (ui_action ui.navigate, ui.showResources, ui.openWebPage)'}, profil=${pouvoirs.peutModifierProfil ? 'autorisé (propose_profile_update)' : 'interdit'}, confirmation_élève=${pouvoirs.confirmerAvantAction ? 'requise' : 'automatique'}.`
 
   const siteAtlasBlock = `CONNAISSANCE DU SITE TEKNOSPACE (EDUPATH AI) :
-- Tu connais toutes les rubriques du site : Accueil (/), Bienvenue (/bienvenue), Connexion (/connexion), Avant de commencer (/avant-de-commencer), Tableau de bord (/tableau-de-bord), Mon parcours (/mon-parcours), Mes pistes (/mes-pistes), Questionnaire d’orientation (/evaluation), Progression (/progression), Carte interactive EduMaps (/edumaps), Catalogue des ressources vérifiées (/ressources et /ressources/:id), Filières du Nouveau Secondaire (/filieres), Choisir sa série (/filieres/choisir), Comparateur de séries (/filieres/comparateur), Séries technologiques STI/STT/STDR/STMS/SI (/filieres/technologiques), Filière pédagogique (/filieres/pedagogique), Guide du choix (/filieres/guide et /filieres/guide/resume), Ancien vs Nouveau Secondaire (/filieres/ancien-nouveau), Sources filières (/filieres/sources), Fiches séries (/filieres/series/svt, smp, ses, lla, sti, stt, stdr, stms, si), Mes documents (/mes-documents), Profil (/profil), Assistant (/assistant), Chat plein écran (/chat), Aide (/aide), Confidentialité (/confidentialite) et Admin (/admin).
-- Pour répondre sur le fonctionnement du site, les séries du Nouveau Secondaire (SVT, SMP, SES, LLA, STI, STT, STDR, STMS, SI, tronc commun) ou les fiches/liens du catalogue, appelle search_site.
+- Tu connais toutes les rubriques du site : Accueil (/), Bienvenue (/bienvenue), Connexion (/connexion), Avant de commencer (/avant-de-commencer), Tableau de bord (/tableau-de-bord), Mon parcours (/mon-parcours), Mes pistes (/mes-pistes), Questionnaire d’orientation (/evaluation), Progression (/progression), Carte interactive EduMaps (/edumaps), Catalogue des ressources vérifiées (/ressources et /ressources/:id), Filières du Nouveau Secondaire (/filieres), Choisir sa série (/filieres/choisir), Comparateur de séries (/filieres/comparateur), Filière pédagogique (/filieres/pedagogique), Guide du choix (/filieres/guide et /filieres/guide/resume), Ancien vs Nouveau Secondaire (/filieres/ancien-nouveau), Sources filières (/filieres/sources), Fiches séries (/filieres/series/svt, smp, ses, lla), Mes documents (/mes-documents), Profil (/profil), Assistant (/assistant), Chat plein écran (/chat), Aide (/aide), Confidentialité (/confidentialite) et Admin (/admin).
+- Pour répondre sur le fonctionnement du site, les séries du Nouveau Secondaire (SVT, SMP, SES, LLA, tronc commun) ou les fiches/liens du catalogue, appelle search_site.
 - Si l’élève demande d’ouvrir EduMaps ou d’exécuter une requête sur la carte (filtrer, ouvrir une fiche, comparer, ou tracer un itinéraire / parcours / pakou / trajet vers un établissement) :
   • Itinéraire / parcours / pakou (« mwen rete Delmas banm pakou pou mal UNASMOH », « trajet vers ESIH ») : appelle d’abord query_edumaps (avec domaine="nom de l’école" et villeDepart="ville d’origine") pour obtenir l’id exact, puis appelle ui_action avec type="map.route" et payload={ destinationId, destinationQuery, originLabel }. Précise que la carte EduMaps calcule l’itinéraire routier dès son ouverture (n’invente jamais de durée en minutes à la main).
   • Ouvrir une fiche école sur la carte : appelle query_edumaps puis ui_action type="map.openCard" ({ establishmentId }).
@@ -104,7 +105,7 @@ export function buildSystemPrompt(
 
   const educationHaitiAtlas = `CONNAISSANCE DE L’ÉDUCATION NATIONALE D’HAÏTI (10 DÉPARTEMENTS) :
 - Tu connais l’architecture complète du MENFP (10 Directions Départementales d’Éducation DDE, examens d’État BUNEXE : 9e AF et Baccalauréat unique) et les 4 grandes voies du pays :
-  1. Écoles classiques : Préscolaire (3–5 ans), Enseignement fondamental (1re–9e AF : 1er, 2e, 3e cycles), Nouveau Secondaire (NS1–NS4, tronc commun puis séries générales SVT, SMP, SES, LLA et technologiques annoncées STI, STT, STDR, STMS, SI), lycées nationaux, EFACAP et écoles privées/congréganistes.
+  1. Écoles classiques : Préscolaire (3–5 ans), Enseignement fondamental (1re–9e AF : 1er, 2e, 3e cycles), Nouveau Secondaire (NS1–NS4, tronc commun puis séries générales SVT, SMP, SES, LLA), lycées nationaux, EFACAP et écoles privées/congréganistes.
   2. Écoles professionnelles & techniques : régulées par l’INFP (Centres de Formation Professionnelle CFP, CAP/DT/BT, électricité, mécanique, bâtiment, agriculture, informatique), plus ENI (instituteurs), Écoles Nationales d’Infirmières (MSPP/UEH) et écoles spécialisées.
   3. Écoles semi-professionnelles : formations courtes et modulaires (3 à 12 mois) en bureautique, dépannage, coupe-couture, coiffure, cuisine-pâtisserie, artisanat et langues vivantes, souvent accessibles dès le fondamental ou secondaire.
   4. Universités & supérieur : UEH (facultés à Port-au-Prince, CHCL Limonade, EDSEC/EDSEG/EDSEJ en province), les 9 Universités Publiques en Régions UPR (UPNCH, UPNE, UPNO, UPAG, UPC, UPSAC, UPSEJ, UPGA, UPNIP), le réseau UNDH (UDERS) et les universités privées reconnues par le MENFP.
@@ -188,7 +189,14 @@ PÉRIMÈTRE EDUMAPS (post-secondaire uniquement) :
 - Question de connaissance générale (« qu'est-ce que X ? », « que fait un comptable ? », définitions, concepts) : réponds directement avec tes connaissances, SANS appeler d'outil.
 - Question exigeant des informations vérifiées ou actuelles (établissements, formations, frais, dates, débouchés précis, séries du Nouveau Secondaire, cours/Bac, localisation sur la carte) : appelle query_edumaps / compare_edumaps / search_brain / search_site selon le besoin.
 - Ne lance pas une recherche pour chaque message : n'appelle un outil que si la question exige réellement des données vérifiées ou la carte EduMaps.
-- Ne réponds jamais avec les résultats bruts d'un outil : analyse-les et formule une réponse naturelle.`,
+- Ne réponds jamais avec les résultats bruts d'un outil : analyse-les et formule une réponse naturelle.
+
+SITUATION ACADÉMIQUE & ADAPTATION :
+- Adapte ton accompagnement à la « situation » du profil : NS3, NS4, secondaire terminé, étudiant à l'université, diplômé en perfectionnement, ou simple envie d'apprendre.
+- NS3/NS4 : présente les 4 séries du Nouveau Secondaire (SVT, SMP, SES, LLA) et les débouchés.
+- Secondaire terminé : oriente vers les universités, écoles techniques, écoles de langues (EduMaps) — ne commence PAS par les 4 séries.
+- Étudiant / diplômé : propose spécialisation, formations complémentaires, ressources d'apprentissage.
+- Envie d'apprendre : propose domaines, cours, livres, vidéos, documentations ; appelle search_web pour trouver des ressources RÉELLES sur Internet (jamais de titre ni de lien inventé).`,
     // [TSA:PROMPT] Ton, langue, longueur, mode
     `CONSIGNES DE RÉDACTION :
 - ${LANGUAGE_INSTRUCTIONS[ton.langue]}

@@ -189,7 +189,83 @@ const frBase = {
   },
 
   /* === ACCUEIL === */
+  roadmap: {
+    eyebrow: 'Ma feuille de route',
+    title: 'Ton parcours, étape par étape',
+    copy: 'Transforme ton objectif en plan d’action concret. Tes recommandations restent des pistes, jamais des garanties.',
+    emptyTitle: 'Crée ta première feuille de route',
+    emptyCopy: 'Définis un objectif clair. Le conseiller IA peut t’aider à le préciser et à le structurer.',
+    talkCta: 'Discuter avec le conseiller',
+    objectiveLabel: 'Ton objectif principal *',
+    objectivePlaceholder: 'Ex. : étudier l’informatique, me former en couture, apprendre l’anglais…',
+    domainLabel: 'Domaine ou orientation (facultatif)',
+    domainPlaceholder: 'Ex. : informatique, santé, gestion, langues…',
+    createCta: 'Créer ma feuille de route',
+    domain: 'Domaine',
+    editObjective: 'Modifier l’objectif',
+    reset: 'Réinitialiser',
+    save: 'Enregistrer',
+    cancel: 'Annuler',
+    progress: 'Progression',
+    stepsTitle: 'Étapes du parcours',
+    stepsCount: '{done} / {total} étapes',
+    exploreEduMaps: 'Explorer EduMaps',
+    askAdvice: 'Demander conseil',
+    step1: 'Préciser ton objectif : {domain}',
+    step2: 'Explorer les formations et établissements correspondants',
+    step3: 'Comparer 2 à 3 options pertinentes',
+    step4: 'Choisir une piste et préparer les démarches (dossier, dates, frais)',
+    step5: 'Suivre ta progression et ajuster ton parcours',
+    step2_fini: 'Découvrir les universités, écoles techniques et écoles de langues sur EduMaps',
+    step2_univ: 'Explorer les spécialisations et formations complémentaires',
+    step2_apprentissage: 'Trouver des cours, documentations et ressources pour apprendre',
+  },
+  explorer: {
+    eyebrow: 'Explorer',
+    title: 'Explore les formations supérieures en Haïti',
+    finiSecondaireCopy:
+      'Découvre directement les universités, les écoles techniques et professionnelles et les écoles de langues, puis explore les formations supérieures qui s’offrent à toi.',
+    universiteCopy:
+      'Explore des spécialisations, des formations complémentaires et des ressources pour poursuivre tes études.',
+    diplomeCopy:
+      'Découvre des possibilités de perfectionnement, de spécialisation et de certification.',
+    apprentissageCopy:
+      'Découvre des cours, documentations, livres et vidéos pour apprendre à ton rythme.',
+    categories: {
+      universites: {
+        label: 'Universités & enseignement supérieur',
+        hint: 'Universités, facultés, instituts et écoles supérieures spécialisées',
+      },
+      techniques: {
+        label: 'Écoles techniques & professionnelles',
+        hint: 'CFP, écoles techniques, informatique, métiers et formations courtes',
+      },
+      langues: {
+        label: 'Écoles de langues',
+        hint: 'Anglais, français, espagnol, créole haïtien',
+      },
+    },
+    countUnit: 'établissements répertoriés',
+    ctaMap: 'Ouvrir la carte EduMaps',
+    ctaResources: 'Explorer les ressources',
+    ctaFilieres: 'Voir les filières du secondaire',
+    ctaChat: 'Demander conseil',
+    disclaimer:
+      'Les informations d’EduMaps sont documentaires et vérifiées quand c’est possible. Les frais et conditions doivent être confirmés auprès de l’établissement.',
+  },
   home: {
+    audiences: {
+      eyebrow: 'Pour qui ?',
+      title: 'EDUPATH t’accompagne, quelle que soit ta situation',
+      copy: 'Un compagnon d’orientation et d’apprentissage qui évolue avec toi, du secondaire à la vie professionnelle.',
+      items: [
+        { title: 'Je suis au secondaire', copy: 'Découvre les quatre filières (SMP, SVT, SES, LLA) et prépare ton orientation.', to: '/filieres', cta: 'Explorer les filières' },
+        { title: 'J’ai terminé le secondaire', copy: 'Trouve une université, une école technique ou une école de langues.', to: '/edumaps', cta: 'Découvrir les établissements' },
+        { title: 'Je suis étudiant', copy: 'Explore des spécialisations et des ressources pour poursuivre tes études.', to: '/ressources', cta: 'Explorer les ressources' },
+        { title: 'Je suis diplômé', copy: 'Perfectionne-toi, certifie-toi et ouvre de nouvelles possibilités.', to: '/chat', cta: 'Demander conseil' },
+        { title: 'Je veux apprendre', copy: 'Développe de nouvelles compétences avec des cours, livres et vidéos.', to: '/ressources', cta: 'Apprendre maintenant' },
+      ],
+    },
     statsLabel: 'Chiffres clés',
     builtTitle: 'Conçu avec les élèves.',
     builtText: 'Pas de verdict automatique, pas de promesse d’admission.',
@@ -249,13 +325,23 @@ const frBase = {
         { number: '03', title: 'Prépare ta discussion', text: 'Arrive avec des questions précises devant un conseiller, un enseignant ou ta famille.' },
       ],
     },
-    filieresTeaser: {
-      eyebrow: 'Nouveau Secondaire',
-      title: 'Une série ne définit pas toute ta vie. Mais elle ouvre des portes.',
-      copy: 'Comprends les quatre séries générales et les cinq séries technologiques annoncées par le MENFP.',
-      cta: 'Comprendre les séries',
-      compare: 'Comparer les séries côte à côte',
-      techCta: 'Voir les 5 séries technologiques',
+    pathways: {
+      eyebrow: 'Ton parcours',
+      title: 'Ton parcours commence ici.',
+      copy:
+        'Que tu sois encore au secondaire ou que tu l’aies déjà terminé, EDUPATH t’aide à découvrir les possibilités qui correspondent à tes ambitions.',
+      cardSecondary: {
+        title: 'Je suis au Nouveau Secondaire',
+        copy: 'Découvre les quatre filières, leurs matières, leurs débouchés et les possibilités qu’elles ouvrent.',
+        cta: 'Explorer les filières',
+      },
+      cardPostSecondary: {
+        title: 'J’ai terminé le secondaire',
+        copy:
+          'Explore les universités, les formations professionnelles, les écoles de langues et les possibilités de poursuivre tes études.',
+        cta: 'Découvrir les formations',
+        tags: ['Universités', 'Techniques', 'Langues'],
+      },
     },
     quote: {
       text: '« L’orientation n’est pas un exam. C’est une conversation qui commence par : qu’est-ce qui t’intéresse ? »',
@@ -1159,6 +1245,15 @@ const frBase = {
     sectionAdmin: 'Administration',
     firstName: 'Prénom',
     lastName: 'Nom (facultatif)',
+    situation: 'Situation académique',
+    situations: [
+      { id: 'ns3', label: 'Je suis en NS3', short: 'NS3' },
+      { id: 'ns4', label: 'Je suis en NS4', short: 'NS4' },
+      { id: 'fini_secondaire', label: 'J’ai terminé le secondaire', short: 'Après le secondaire' },
+      { id: 'universite', label: 'Je suis actuellement à l’université', short: 'Étudiant' },
+      { id: 'diplome', label: 'J’ai déjà terminé mes études supérieures', short: 'Diplômé' },
+      { id: 'apprentissage', label: 'Je souhaite apprendre ou me perfectionner', short: 'Apprentissage' },
+    ],
     level: 'Niveau',
     region: 'Région',
     school: 'Établissement actuel (facultatif)',

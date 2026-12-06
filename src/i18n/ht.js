@@ -142,7 +142,83 @@ export const ht = {
     allCategories: 'Tout kategori',
   },
 
+  roadmap: {
+    eyebrow: 'Fèy wout mwen',
+    title: 'Parcours ou, etap pa etap',
+    copy: 'Transfòme objektif ou an yon plan aksyon konkrè. Rekòmandasyon yo rete pis, pa janm garanti.',
+    emptyTitle: 'Kreye premye fèy wout ou',
+    emptyCopy: 'Defini yon objektif klè. Asistan IA a ka ede w presize li ak estriktire li.',
+    talkCta: 'Pale ak asistan an',
+    objectiveLabel: 'Objektif prensipal ou *',
+    objectivePlaceholder: 'Egz. etidye enfòmatik, fòme m nan koud, aprann anglè…',
+    domainLabel: 'Domèn oswa oryantasyon (opsyonèl)',
+    domainPlaceholder: 'Egz. enfòmatik, sante, jesyon, lang…',
+    createCta: 'Kreye fèy wout mwen',
+    domain: 'Domèn',
+    editObjective: 'Modifye objektif',
+    reset: 'Rekòmanse',
+    save: 'Anrejistre',
+    cancel: 'Anile',
+    progress: 'Pwogresyon',
+    stepsTitle: 'Etap parcours yo',
+    stepsCount: '{done} / {total} etap',
+    exploreEduMaps: 'Eksplore EduMaps',
+    askAdvice: 'Mande konsèy',
+    step1: 'Presize objektif ou : {domain}',
+    step2: 'Eksplore fòmasyon ak etablisman ki koresponn',
+    step3: 'Konpare 2 oswa 3 opsyon ki enpòtan',
+    step4: 'Chwazi yon chemen epi prepare demach yo (dokiman, dat, frè)',
+    step5: 'Swiv pwogresyon ou epi ajiste parcours ou',
+    step2_fini: 'Dekouvri inivèsite, lekòl teknik ak lekòl lang sou EduMaps',
+    step2_univ: 'Eksplore espesyalizasyon ak fòmasyon konplemantè',
+    step2_apprentissage: 'Jwenn kou, dokimantasyon ak resous pou aprann',
+  },
+  explorer: {
+    eyebrow: 'Eksplore',
+    title: 'Eksplore fòmasyon siperyè an Ayiti',
+    finiSecondaireCopy:
+      'Dekouvri dirèkteman inivèsite yo, lekòl teknik ak pwofesyonèl yo ak lekòl lang yo, epi eksplore fòmasyon siperyè ki disponib pou ou.',
+    universiteCopy:
+      'Eksplore espesyalizasyon, fòmasyon konplemantè ak resous pou kontinye etid ou.',
+    diplomeCopy:
+      'Dekouvri posiblite pou pèfeksyone w, espesyalize w ak pran sètifika.',
+    apprentissageCopy:
+      'Dekouvri kou, dokimantasyon, liv ak videyo pou aprann nan rit ou.',
+    categories: {
+      universites: {
+        label: 'Inivèsite ak ansèyman siperyè',
+        hint: 'Inivèsite, fakilte, enstiti ak lekòl siperyè espesyalize',
+      },
+      techniques: {
+        label: 'Lekòl teknik ak pwofesyonèl',
+        hint: 'CFP, lekòl teknik, enfòmatik, metye ak fòmasyon kout',
+      },
+      langues: {
+        label: 'Lekòl lang',
+        hint: 'Anglè, franse, panyòl, kreyòl ayisyen',
+      },
+    },
+    countUnit: 'etablisman ki nan lis la',
+    ctaMap: 'Louvri kat EduMaps la',
+    ctaResources: 'Eksplore resous yo',
+    ctaFilieres: 'Wè seri segondè yo',
+    ctaChat: 'Mande konsèy',
+    disclaimer:
+      'Enfòmasyon EduMaps yo se dokimantè epi yo verifye lè sa posib. Frè ak kondisyon yo dwe konfime ak etablisman an.',
+  },
   home: {
+    audiences: {
+      eyebrow: 'Pou ki moun?',
+      title: 'EDUPATH akonpaye w, kèlkeswa sitiyasyon w',
+      copy: 'Yon konpayon oryantasyon ak aprantisaj k ap grandi avèk ou, depi segondè rive nan lavi pwofesyonèl.',
+      items: [
+        { title: 'Mwen nan segondè', copy: 'Dekouvri kat seri yo (SMP, SVT, SES, LLA) epi prepare oryantasyon w.', to: '/filieres', cta: 'Eksplore seri yo' },
+        { title: 'Mwen fini segondè', copy: 'Jwenn yon inivèsite, yon lekòl teknik oswa yon lekòl lang.', to: '/edumaps', cta: 'Dekouvri etablisman yo' },
+        { title: 'Mwen se etidyan', copy: 'Eksplore espesyalizasyon ak resous pou kontinye etid ou.', to: '/ressources', cta: 'Eksplore resous yo' },
+        { title: 'Mwen diplome', copy: 'Pèfeksyone w, pran sètifika epi ouvri nouvo posiblite.', to: '/chat', cta: 'Mande konsèy' },
+        { title: 'Mwen vle aprann', copy: 'Devlope nouvo konpetans ak kou, liv ak videyo.', to: '/ressources', cta: 'Kòmanse aprann' },
+      ],
+    },
     statsLabel: 'Chif kle',
     builtTitle: 'Fèt ak elèv yo.',
     builtText: 'Pa gen vèdik otomatik, pa gen pwomès admisyon.',
@@ -202,13 +278,23 @@ export const ht = {
         { number: '03', title: 'Prepare diskisyon ou', text: 'Rive ak kesyon presi devan yon konsèyè, yon pwofesè oswa fanmi ou.' },
       ],
     },
-    filieresTeaser: {
-      eyebrow: 'Nouvo Segondè',
-      title: 'Yon seri pa defini tout lavi ou. Men li louvri pòt.',
-      copy: 'Konprann kat seri jeneral yo ak senk seri teknolojik MENFP anonse yo.',
-      cta: 'Konprann seri yo',
-      compare: 'Konpare seri yo kòt a kòt',
-      techCta: 'Gade 5 seri teknolojik yo',
+    pathways: {
+      eyebrow: 'Parcours ou',
+      title: 'Parcours ou kòmanse la a.',
+      copy:
+        'Kèlkeswa si w toujou nan segondè oswa ou fini deja, EDUPATH ede w dekouvri posiblite ki koresponn ak anbisyon ou.',
+      cardSecondary: {
+        title: 'Mwen nan Nouvo Segondè',
+        copy: 'Dekouvri kat seri yo, matyè yo, debouche yo ak posiblite yo louvri.',
+        cta: 'Eksplore seri yo',
+      },
+      cardPostSecondary: {
+        title: 'Mwen fini segondè',
+        copy:
+          'Eksplore inivèsite, fòmasyon pwofesyonèl, lekòl lang ak fason pou kontinye etid ou.',
+        cta: 'Dekouvri fòmasyon yo',
+        tags: ['Inivèsite', 'Lekòl teknik', 'Lang'],
+      },
     },
     quote: {
       text: '« Oryantasyon se pa yon egzamen. Se yon konvèsasyon ki kòmanse ak: kisa ki enterese ou? »',
@@ -649,6 +735,15 @@ export const ht = {
     sectionData: 'Kont mwen',
     sectionAdmin: 'Administrasyon',
     firstName: 'Prenon',
+    situation: 'Sitiyasyon akademik',
+    situations: [
+      { id: 'ns3', label: 'Mwen nan NS3', short: 'NS3' },
+      { id: 'ns4', label: 'Mwen nan NS4', short: 'NS4' },
+      { id: 'fini_secondaire', label: 'Mwen fini segondè', short: 'Apre segondè' },
+      { id: 'universite', label: 'Mwen nan inivèsite kounye a', short: 'Etidyan' },
+      { id: 'diplome', label: 'Mwen fini etid siperyè mwen', short: 'Diplome' },
+      { id: 'apprentissage', label: 'Mwen vle aprann oswa amelyore konpetans mwen', short: 'Aprantisaj' },
+    ],
     level: 'Nivo',
     region: 'Rejyon',
     interests: 'Enterè',

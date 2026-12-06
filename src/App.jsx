@@ -24,6 +24,7 @@ const Resources = lazy(() => import('./pages/Resources'))
 const ResourceDetail = lazy(() => import('./pages/ResourceDetail'))
 const Assessment = lazy(() => import('./pages/Assessment'))
 const Progress = lazy(() => import('./pages/Progress'))
+const Roadmap = lazy(() => import('./pages/Roadmap'))
 const Assistant = lazy(() => import('./pages/Assistant'))
 const Chat = lazy(() => import('./pages/Chat'))
 const Profile = lazy(() => import('./pages/Profile'))
@@ -32,7 +33,6 @@ const Privacy = lazy(() => import('./pages/Privacy'))
 const FiliereOverview = lazy(() => import('./pages/FiliereOverview'))
 const FiliereChooser = lazy(() => import('./pages/FiliereChooser'))
 const FiliereDetail = lazy(() => import('./pages/FiliereDetail'))
-const FiliereTech = lazy(() => import('./pages/FiliereTech'))
 const FilierePedagogique = lazy(() => import('./pages/FilierePedagogique'))
 const FiliereComparator = lazy(() => import('./pages/FiliereComparator'))
 const FiliereGuide = lazy(() => import('./pages/FiliereGuide'))
@@ -112,6 +112,7 @@ export default function App() {
             <Route path="carte" element={<EduMaps />} />
             <Route path="evaluation" element={<Assessment />} />
             <Route path="progression" element={<Progress />} />
+            <Route path="feuille-de-route" element={<Roadmap />} />
             <Route path="assistant" element={<Assistant />} />
             <Route path="chat" element={<Chat />} />
             <Route path="profil" element={<Profile />} />
@@ -120,7 +121,6 @@ export default function App() {
             <Route path="confidentialite" element={<Privacy />} />
             <Route path="filieres" element={<FiliereOverview />} />
             <Route path="filieres/choisir" element={<FiliereChooser />} />
-            <Route path="filieres/technologiques" element={<FiliereTech />} />
             <Route path="filieres/pedagogique" element={<FilierePedagogique />} />
             <Route path="filieres/comparateur" element={<FiliereComparator />} />
             <Route path="filieres/guide" element={<FiliereGuide />} />
