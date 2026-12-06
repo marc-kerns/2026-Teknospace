@@ -52,6 +52,13 @@ export const en = {
     notifications: 'Notifications',
   },
 
+  /* === SCROLL NAVIGATION (floating buttons + anchors) === */
+  scroll: {
+    top: 'Back to top',
+    bottom: 'Scroll to bottom',
+    sections: 'Page sections',
+  },
+
   common: {
     start: 'Start',
     continue: 'Continue',
@@ -146,6 +153,12 @@ export const en = {
   roadmap: {
     eyebrow: 'My roadmap',
     title: 'Your journey, step by step',
+    anchors: {
+      objective: 'My goal',
+      steps: 'My path',
+      establishments: 'Institutions',
+      resources: 'Resources',
+    },
     copy: 'Turn your goal into a concrete action plan. Your recommendations remain suggestions, never guarantees.',
     emptyTitle: 'Create your first roadmap',
     emptyCopy: 'Set a clear goal. The AI advisor can help you refine and structure it.',
@@ -217,6 +230,14 @@ export const en = {
   explorer: {
     eyebrow: 'Explore',
     title: 'Explore higher education in Haiti',
+    anchors: {
+      orientation: 'My orientation',
+      domains: 'Fields',
+      careers: 'Careers',
+      establishments: 'Institutions',
+      resources: 'Resources',
+      roadmap: 'Roadmap',
+    },
     finiSecondaireCopy:
       'Discover universities, technical and vocational schools and language schools directly, then explore the higher education options open to you.',
     universiteCopy:

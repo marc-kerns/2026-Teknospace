@@ -60,6 +60,13 @@ const frBase = {
     notifications: 'Notifications',
   },
 
+  /* === NAVIGATION PAR DÉFILEMENT (boutons flottants + ancres) === */
+  scroll: {
+    top: 'Remonter en haut',
+    bottom: 'Descendre en bas',
+    sections: 'Sections de la page',
+  },
+
   /* === ACTIONS ET MOTS COURANTS === */
   common: {
     start: 'Commencer',
@@ -192,6 +199,12 @@ const frBase = {
   roadmap: {
     eyebrow: 'Ma feuille de route',
     title: 'Ton parcours, étape par étape',
+    anchors: {
+      objective: 'Mon objectif',
+      steps: 'Mon parcours',
+      establishments: 'Établissements',
+      resources: 'Ressources',
+    },
     copy: 'Transforme ton objectif en plan d’action concret. Tes recommandations restent des pistes, jamais des garanties.',
     emptyTitle: 'Crée ta première feuille de route',
     emptyCopy: 'Définis un objectif clair. Le conseiller IA peut t’aider à le préciser et à le structurer.',
@@ -263,6 +276,14 @@ const frBase = {
   explorer: {
     eyebrow: 'Explorer',
     title: 'Explore les formations supérieures en Haïti',
+    anchors: {
+      orientation: 'Mon orientation',
+      domains: 'Domaines',
+      careers: 'Carrières',
+      establishments: 'Établissements',
+      resources: 'Ressources',
+      roadmap: 'Roadmap',
+    },
     finiSecondaireCopy:
       'Découvre directement les universités, les écoles techniques et professionnelles et les écoles de langues, puis explore les formations supérieures qui s’offrent à toi.',
     universiteCopy:

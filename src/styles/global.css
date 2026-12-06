@@ -26,6 +26,17 @@
     overflow-x: hidden;
   }
 
+  /* Ancres de sections : tiennent compte du header fixe + de la barre d'ancres. */
+  .section-anchor {
+    scroll-margin-top: calc(var(--topbar-height) + 72px);
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    html {
+      scroll-behavior: auto;
+    }
+  }
+
   body {
     margin: 0;
     min-width: 320px;

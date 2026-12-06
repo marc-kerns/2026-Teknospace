@@ -56,6 +56,7 @@ import { distanceKm, establishmentStrengths, findCityCoordinates, rankEstablishm
 import { buildOrientation } from '../lib/orientation.ts'
 import { buildStudyPath, matchEstablishmentsForDomain } from '../lib/roadmapBuilder.ts'
 import AdvanceResources from '../components/AdvanceResources'
+import SectionNav from '../components/SectionNav'
 import Modal from '../components/Modal'
 import { STUDY_DOMAINS } from '../data/domains'
 import { careersForDomains, findAllCareers } from '../data/careers'
@@ -817,8 +818,20 @@ export default function FiliereOverview() {
             </div>
           )}
 
+          {/* NAVIGATION PAR ANCRES */}
+          <SectionNav
+            sections={[
+              { id: 'explorer-orientation', label: fr.explorer.anchors.orientation },
+              { id: 'explorer-establishments', label: fr.explorer.anchors.establishments },
+              { id: 'explorer-domains', label: fr.explorer.anchors.domains },
+              { id: 'explorer-careers', label: fr.explorer.anchors.careers },
+              { id: 'explorer-roadmap', label: fr.explorer.anchors.roadmap },
+              { id: 'explorer-resources', label: fr.explorer.anchors.resources },
+            ]}
+          />
+
           {/* PROFIL D'ORIENTATION */}
-          <section className="rounded-card border border-line bg-surface p-5 sm:p-6" aria-label={fr.explorer.profile.eyebrow}>
+          <section id="explorer-orientation" className="section-anchor rounded-card border border-line bg-surface p-5 sm:p-6" aria-label={fr.explorer.profile.eyebrow}>
             <div className="flex flex-wrap items-center justify-between gap-3">
               <p className="eyebrow">{fr.explorer.profile.eyebrow}</p>
               <Link to="/profil" className="btn btn-ghost btn-sm">{fr.explorer.profile.modify}</Link>
@@ -851,7 +864,7 @@ export default function FiliereOverview() {
           </section>
 
           {/* ÉTABLISSEMENTS RECOMMANDÉS */}
-          <section aria-labelledby="explorer-recommended-heading">
+          <section id="explorer-establishments" className="section-anchor" aria-labelledby="explorer-recommended-heading">
             <p className="eyebrow">{fr.explorer.recommended.eyebrow}</p>
             <h2 id="explorer-recommended-heading" className="section-title mt-2">{fr.explorer.recommended.title}</h2>
             <p className="section-copy mt-2">{fr.explorer.recommended.copy}</p>
@@ -926,7 +939,7 @@ export default function FiliereOverview() {
           </section>
 
           {/* DOMAINES D'ÉTUDES */}
-          <section aria-labelledby="explorer-domains-heading">
+          <section id="explorer-domains" className="section-anchor" aria-labelledby="explorer-domains-heading">
             <p className="eyebrow">{fr.explorer.domains.eyebrow}</p>
             <h2 id="explorer-domains-heading" className="section-title mt-2">{fr.explorer.domains.title}</h2>
             <p className="section-copy mt-2">{fr.explorer.domains.copy}</p>
@@ -972,7 +985,7 @@ export default function FiliereOverview() {
           </section>
 
           {/* CARRIÈRES ET DÉBOUCHÉS */}
-          <section aria-labelledby="explorer-careers-heading">
+          <section id="explorer-careers" className="section-anchor" aria-labelledby="explorer-careers-heading">
             <p className="eyebrow">{fr.explorer.careers.eyebrow}</p>
             <h2 id="explorer-careers-heading" className="section-title mt-2">{fr.explorer.careers.title}</h2>
             <p className="section-copy mt-2">{fr.explorer.careers.copy}</p>
@@ -1073,7 +1086,7 @@ export default function FiliereOverview() {
           </section>
 
           {/* MA FEUILLE DE ROUTE */}
-          <section aria-label={fr.explorer.roadmap.eyebrow}>
+          <section id="explorer-roadmap" className="section-anchor" aria-label={fr.explorer.roadmap.eyebrow}>
             {roadmap ? (
               <div className="rounded-card border border-line bg-surface p-5 sm:p-6">
                 <p className="eyebrow">{fr.explorer.roadmap.eyebrow}</p>
@@ -1105,7 +1118,9 @@ export default function FiliereOverview() {
           </section>
 
           {/* ÊTRE EN AVANCE (recherche Web réelle) */}
-          <AdvanceResources profile={profile} searchQuery={orientation.searchQuery} />
+          <section id="explorer-resources" className="section-anchor">
+            <AdvanceResources profile={profile} searchQuery={orientation.searchQuery} />
+          </section>
 
           <div className="flex flex-wrap gap-2">
             <Link to="/edumaps" className="btn btn-primary">{fr.explorer.ctaMap}</Link>

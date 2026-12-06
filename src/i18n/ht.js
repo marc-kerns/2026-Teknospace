@@ -51,6 +51,13 @@ export const ht = {
     notifications: 'Notifikasyon',
   },
 
+  /* === NAVIGASYON PA DESAN/ MONTE === */
+  scroll: {
+    top: 'Monte anlè',
+    bottom: 'Desann anba',
+    sections: 'Seksyon paj la',
+  },
+
   common: {
     start: 'Kòmanse',
     continue: 'Kontinye',
@@ -145,6 +152,12 @@ export const ht = {
   roadmap: {
     eyebrow: 'Fèy wout mwen',
     title: 'Parcours ou, etap pa etap',
+    anchors: {
+      objective: 'Objektif mwen',
+      steps: 'Pakou mwen',
+      establishments: 'Etablisman',
+      resources: 'Resous',
+    },
     copy: 'Transfòme objektif ou an yon plan aksyon konkrè. Rekòmandasyon yo rete pis, pa janm garanti.',
     emptyTitle: 'Kreye premye fèy wout ou',
     emptyCopy: 'Defini yon objektif klè. Asistan IA a ka ede w presize li ak estriktire li.',
@@ -216,6 +229,14 @@ export const ht = {
   explorer: {
     eyebrow: 'Eksplore',
     title: 'Eksplore fòmasyon siperyè an Ayiti',
+    anchors: {
+      orientation: 'Oryantasyon mwen',
+      domains: 'Domèn',
+      careers: 'Karyè',
+      establishments: 'Etablisman',
+      resources: 'Resous',
+      roadmap: 'Fèy wout',
+    },
     finiSecondaireCopy:
       'Dekouvri dirèkteman inivèsite yo, lekòl teknik ak pwofesyonèl yo ak lekòl lang yo, epi eksplore fòmasyon siperyè ki disponib pou ou.',
     universiteCopy:

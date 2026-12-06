@@ -25,6 +25,7 @@ import {
   Wrench,
 } from 'lucide-react'
 import Badge from '../components/Badge'
+import SectionNav from '../components/SectionNav'
 import { useApp } from '../context/AppContext'
 import { fr } from '../i18n/fr'
 import { buildStudyPath } from '../lib/roadmapBuilder.ts'
@@ -258,15 +259,17 @@ export default function Roadmap() {
         </div>
       ) : (
         <div className="space-y-4">
-          <ObjectiveHeader
-            preview={preview}
-            editObjective={editObjective}
-            setEditObjective={setEditObjective}
-            editing={editing}
-            setEditing={setEditing}
-            onEditObjective={(val) => updateRoadmapObjective(val)}
-            onReset={isPreview ? undefined : () => saveRoadmap(null)}
-          />
+          <section id="roadmap-objective" className="section-anchor">
+            <ObjectiveHeader
+              preview={preview}
+              editObjective={editObjective}
+              setEditObjective={setEditObjective}
+              editing={editing}
+              setEditing={setEditing}
+              onEditObjective={(val) => updateRoadmapObjective(val)}
+              onReset={isPreview ? undefined : () => saveRoadmap(null)}
+            />
+          </section>
 
           {/* Bannière d'état proposé / confirmé */}
           <div className={`flex flex-wrap items-center gap-3 rounded-2xl border px-4 py-3 ${isPreview ? 'border-accent bg-accent-soft' : 'border-success/30 bg-success-soft'}`}>
@@ -275,8 +278,18 @@ export default function Roadmap() {
             {isPreview && <span className="text-sm text-muted">{fr.roadmap.preview.confirmNote}</span>}
           </div>
 
+          {/* NAVIGATION PAR ANCRES */}
+          <SectionNav
+            sections={[
+              { id: 'roadmap-objective', label: fr.roadmap.anchors.objective },
+              { id: 'roadmap-steps', label: fr.roadmap.anchors.steps },
+              ...(preview.establishments?.length > 0 ? [{ id: 'roadmap-establishments', label: fr.roadmap.anchors.establishments }] : []),
+              { id: 'roadmap-resources', label: fr.roadmap.anchors.resources },
+            ]}
+          />
+
           {/* Timeline */}
-          <section aria-label={fr.roadmap.preview.steps} className="card p-5 md:p-6">
+          <section id="roadmap-steps" className="section-anchor card p-5 md:p-6" aria-label={fr.roadmap.preview.steps}>
             <h3 className="font-title text-base font-semibold text-text">{fr.roadmap.preview.steps}</h3>
             <ol className="mt-5 space-y-4">
               {(preview.steps || []).map((step, idx) => (
@@ -294,7 +307,7 @@ export default function Roadmap() {
 
           {/* Établissements identifiés */}
           {preview.establishments?.length > 0 && (
-            <section aria-label={fr.roadmap.preview.establishments} className="card p-5 md:p-6">
+            <section id="roadmap-establishments" className="section-anchor card p-5 md:p-6" aria-label={fr.roadmap.preview.establishments}>
               <div className="flex items-center gap-2">
                 <MapPin size={17} className="text-primary" aria-hidden="true" />
                 <h3 className="font-title text-base font-semibold text-text">{fr.roadmap.preview.establishments}</h3>
@@ -314,7 +327,7 @@ export default function Roadmap() {
           )}
 
           {/* Ressources */}
-          <section aria-label={fr.roadmap.preview.resources} className="card p-5 md:p-6">
+          <section id="roadmap-resources" className="section-anchor card p-5 md:p-6" aria-label={fr.roadmap.preview.resources}>
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div className="flex items-center gap-2">
                 <Search size={17} className="text-primary" aria-hidden="true" />

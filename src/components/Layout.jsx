@@ -20,6 +20,7 @@ import { fr } from '../i18n/fr'
 import SiteHeader from './SiteHeader'
 import SiteFooter from './SiteFooter'
 import ChatWidget from './ChatWidget'
+import ScrollControls from './ScrollControls'
 
 const MOBILE_NAV = [
   { to: '/', key: 'home', label: 'Accueil', icon: Home, end: true },
@@ -112,6 +113,7 @@ export default function Layout() {
       )}
 
       {!isWorkspaceRoute && <ChatWidget />}
+      {!isWorkspaceRoute && <ScrollControls />}
     </div>
   )
 }

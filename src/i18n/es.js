@@ -51,6 +51,13 @@ export const es = {
     notifications: 'Notificaciones',
   },
 
+  /* === NAVEGACIÓN POR DESPLAZAMIENTO === */
+  scroll: {
+    top: 'Volver arriba',
+    bottom: 'Ir abajo',
+    sections: 'Secciones de la página',
+  },
+
   common: {
     start: 'Empezar',
     continue: 'Continuar',
@@ -145,6 +152,12 @@ export const es = {
   roadmap: {
     eyebrow: 'Mi hoja de ruta',
     title: 'Tu recorrido, paso a paso',
+    anchors: {
+      objective: 'Mi objetivo',
+      steps: 'Mi recorrido',
+      establishments: 'Centros',
+      resources: 'Recursos',
+    },
     copy: 'Convierte tu objetivo en un plan de acción concreto. Tus recomendaciones siguen siendo pistas, nunca garantías.',
     emptyTitle: 'Crea tu primera hoja de ruta',
     emptyCopy: 'Define un objetivo claro. El asesor IA puede ayudarte a precisarlo y estructurarlo.',
@@ -216,6 +229,14 @@ export const es = {
   explorer: {
     eyebrow: 'Explorar',
     title: 'Explora la formación superior en Haití',
+    anchors: {
+      orientation: 'Mi orientación',
+      domains: 'Áreas',
+      careers: 'Carreras',
+      establishments: 'Centros',
+      resources: 'Recursos',
+      roadmap: 'Hoja de ruta',
+    },
     finiSecondaireCopy:
       'Descubre directamente las universidades, las escuelas técnicas y profesionales y las escuelas de idiomas, y explora las formaciones superiores a tu alcance.',
     universiteCopy:
