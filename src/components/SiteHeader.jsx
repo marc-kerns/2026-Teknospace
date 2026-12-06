@@ -35,7 +35,7 @@ import Logo from './Logo'
 import LanguageSwitcher from './LanguageSwitcher'
 
 const HEADER_NAV = [
-  { to: '/filieres', labelKey: 'filieres', icon: Compass },
+  { to: '/explorer', labelKey: 'filieres', icon: Compass },
   { to: '/edumaps', labelKey: 'edumaps', icon: MapIcon },
   { to: '/ressources', labelKey: 'resources', icon: LibraryBig },
   { to: '/chat', labelKey: 'assistant', icon: MessageCircle },

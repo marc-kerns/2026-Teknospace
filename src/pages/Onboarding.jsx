@@ -39,7 +39,6 @@ export default function Onboarding() {
   const [step, setStep] = useState(0)
   const [firstName, setFirstName] = useState(profile?.firstName || '')
   const [situation, setSituation] = useState(profile?.situation || '')
-  const [level, setLevel] = useState(profile?.level || '')
   const [interests, setInterests] = useState(profile?.interests || [])
   const [goals, setGoals] = useState(profile?.goals || [])
   const [error, setError] = useState('')
@@ -67,8 +66,8 @@ export default function Onboarding() {
       setError(fr.onboarding.requiredName)
       return
     }
-    if (step === 1 && (!situation || !level)) {
-      setError(!situation ? 'Choisis ta situation académique.' : fr.onboarding.requiredLevel)
+    if (step === 1 && !situation) {
+      setError('Choisis ta situation académique.')
       return
     }
     if (step === 2) {
@@ -82,7 +81,7 @@ export default function Onboarding() {
       }
       setSaving(true)
       try {
-        await completeOnboarding({ firstName: firstName.trim(), situation, level, interests, goals })
+        await completeOnboarding({ firstName: firstName.trim(), situation, interests, goals })
         navigate('/tableau-de-bord')
       } catch (apiError) {
         setError(apiError.message || 'Impossible d’enregistrer le profil.')
@@ -218,31 +217,6 @@ export default function Onboarding() {
                         </button>
                       ))}
                     </div>
-                  </div>
-                  <div className="mt-4 grid grid-cols-1 min-[380px]:grid-cols-2 gap-[8px]" role="radiogroup" aria-label={fr.onboarding.stepLevel}>
-                    {fr.onboarding.levels.map((item) => (
-                      <button
-                        key={item.id}
-                        type="button"
-                        role="radio"
-                        aria-checked={level === item.id}
-                        onClick={() => {
-                          setLevel(item.id)
-                          setError('')
-                        }}
-                        className={`min-h-[52px] rounded-xl border px-[12px] py-[10px] text-left transition-colors ${
-                          level === item.id
-                            ? 'border-primary bg-primary-soft'
-                            : 'border-line bg-surface hover:border-primary-muted hover:bg-surface-2'
-                        }`}
-                      >
-                        <span className="flex items-center justify-between gap-2">
-                          <span className="font-title text-sm font-semibold text-text">{item.label}</span>
-                          {level === item.id && <CheckCircle2 size={15} className="shrink-0 text-primary" aria-hidden="true" />}
-                        </span>
-                        <span className="mt-0.5 block text-xs leading-snug text-muted">{item.detail}</span>
-                      </button>
-                    ))}
                   </div>
                 </div>
               )}

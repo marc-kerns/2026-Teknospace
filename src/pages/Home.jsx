@@ -6,13 +6,13 @@
    ========================================================================== */
 import { useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { ArrowRight, Plus } from 'lucide-react'
+import { ArrowRight, Github, Linkedin, Plus } from 'lucide-react'
 import { useApp } from '../context/AppContext'
 import { fr } from '../i18n/fr'
-import { api } from '../lib/api'
 import SiteHeader from '../components/SiteHeader'
 import SiteFooter from '../components/SiteFooter'
 import HeroConstellationCanvas from '../components/HeroConstellationCanvas'
+import { TEAM_MEMBERS } from '../data/team'
 import { safeHttpUrl } from '../lib/url'
 
 const FEATURE_ROUTES = ['/evaluation', '/filieres/comparateur', '/edumaps', '/ressources', '/chat', '/profil']
@@ -92,11 +92,12 @@ function TeamAvatar({ member }) {
       <img
         src={safePhoto}
         alt={member.name}
-        width={64}
-        height={64}
+        width={112}
+        height={112}
         loading="lazy"
         decoding="async"
-        className="h-16 w-16 rounded-full object-cover ring-2 ring-[var(--color-primary-muted)]"
+        style={member.objectPosition ? { objectPosition: member.objectPosition } : undefined}
+        className="h-24 w-24 rounded-full object-cover ring-2 ring-[var(--color-primary-muted)] sm:h-28 sm:w-28"
       />
     )
   }
@@ -107,7 +108,7 @@ function TeamAvatar({ member }) {
     .slice(0, 2)
     .toUpperCase()
   return (
-    <span className="flex h-16 w-16 items-center justify-center rounded-full bg-primary-gradient font-title text-lg font-bold text-on-primary">
+    <span className="flex h-24 w-24 items-center justify-center rounded-full bg-primary-gradient font-title text-xl font-bold text-on-primary sm:h-28 sm:w-28">
       {initials}
     </span>
   )
@@ -116,27 +117,8 @@ function TeamAvatar({ member }) {
 export default function Home() {
   const { series } = useApp()
   const copy = fr.home.landing
-  const [members, setMembers] = useState(null)
   const [openFaqIndex, setOpenFaqIndex] = useState(0)
   const general = series.filter((item) => item.type === 'generale').slice(0, 4)
-  const teamMembers = members || copy.team.fallback
-
-  useEffect(() => {
-    let cancelled = false
-    api
-      .get('/team')
-      .then((data) => {
-        if (!cancelled && Array.isArray(data?.members) && data.members.length > 0) {
-          setMembers(data.members)
-        }
-      })
-      .catch(() => {
-        /* on garde l'équipe de repli */
-      })
-    return () => {
-      cancelled = true
-    }
-  }, [])
 
   return (
     <div className="min-h-screen bg-bg">
@@ -161,7 +143,7 @@ export default function Home() {
             </p>
             <div className="animate-fade-up delay-3 mt-8 flex flex-wrap items-center gap-3">
               <Link
-                to="/filieres"
+                to="/explorer"
                 className="inline-flex min-h-[48px] max-w-full items-center justify-center gap-2 rounded-xl bg-primary px-[20px] py-[10px] text-center font-title text-sm font-semibold text-on-primary shadow-soft transition-all duration-200 hover:-translate-y-0.5 hover:bg-primary-deep sm:px-6 sm:text-base min-[480px]:whitespace-nowrap"
               >
                 {copy.hero.start} <ArrowRight size={17} className="shrink-0" aria-hidden="true" />
@@ -275,7 +257,7 @@ export default function Home() {
           <div className="mt-12 grid gap-x-12 gap-y-2 sm:grid-cols-2">
             {copy.features.items.map((item, idx) => (
               <Reveal key={item.title} delay={(idx % 2) * 60}>
-                <Link to={FEATURE_ROUTES[idx] || '/filieres'} className="group block py-5">
+                <Link to={FEATURE_ROUTES[idx] || '/explorer'} className="group block py-5">
                   <div className="flex items-baseline gap-4">
                     <span className="ghost-numeral w-8 shrink-0 text-xl">{String(idx + 1).padStart(2, '0')}</span>
                     <span className="min-w-0">
@@ -355,7 +337,7 @@ export default function Home() {
           <div className="mt-12 grid gap-6 md:grid-cols-2 md:gap-8">
             <Reveal>
               <Link
-                to="/filieres"
+                to="/explorer"
                 className="card group flex h-full flex-col p-6 sm:p-8 transition-colors duration-200 hover:border-primary-muted"
               >
                 <span className="ghost-numeral text-3xl">01</span>
@@ -408,19 +390,45 @@ export default function Home() {
               {copy.team.title}
             </h2>
           </Reveal>
-          <div className="mt-12 flex flex-col items-center gap-10 sm:flex-row sm:items-start sm:justify-center sm:gap-14">
-            {teamMembers.map((member, idx) => (
-              <Reveal key={member.id || `${member.name}-${idx}`} delay={idx * 80}>
+          <div className="mt-12 grid gap-10 sm:grid-cols-3 sm:gap-8">
+            {TEAM_MEMBERS.map((member, idx) => (
+              <Reveal key={member.id} delay={idx * 80}>
                 <div className="flex flex-col items-center text-center">
                   <TeamAvatar member={member} />
-                  <h3 className="mt-4 font-title text-base font-semibold text-text">{member.name}</h3>
-                  <p className="mt-0.5 text-sm font-semibold text-primary">{member.role}</p>
-                  {member.university && <p className="mt-1 text-xs text-muted">{member.university}</p>}
+                  <h3 className="mt-4 max-w-[260px] font-title text-base font-bold leading-snug text-text">{member.name}</h3>
+                  <p className="mt-1 text-sm font-medium text-muted">{member.role}</p>
+                  {(member.github || member.linkedin) && (
+                    <div className="mt-3 flex items-center gap-2">
+                      {member.github && (
+                        <a
+                          href={member.github}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          aria-label={`GitHub de ${member.name}`}
+                          title="GitHub"
+                          className="flex h-9 w-9 items-center justify-center rounded-full border border-line bg-surface text-muted transition-colors hover:border-primary-muted hover:text-primary"
+                        >
+                          <Github size={16} aria-hidden="true" />
+                        </a>
+                      )}
+                      {member.linkedin && (
+                        <a
+                          href={member.linkedin}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          aria-label={`LinkedIn de ${member.name}`}
+                          title="LinkedIn"
+                          className="flex h-9 w-9 items-center justify-center rounded-full border border-line bg-surface text-muted transition-colors hover:border-primary-muted hover:text-primary"
+                        >
+                          <Linkedin size={16} aria-hidden="true" />
+                        </a>
+                      )}
+                    </div>
+                  )}
                 </div>
               </Reveal>
             ))}
           </div>
-          <p className="mt-10 text-center text-sm text-muted">{copy.team.note}</p>
         </div>
       </section>
 

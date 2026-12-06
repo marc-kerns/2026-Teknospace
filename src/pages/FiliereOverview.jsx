@@ -6,7 +6,7 @@
    Passerelles & Outils du module → Barre flottante de comparaison.
    ========================================================================== */
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { Link } from 'react-router-dom'
+import { Link, useNavigate } from 'react-router-dom'
 import {
   AlertTriangle,
   ArrowLeft,
@@ -17,6 +17,7 @@ import {
   BookOpenCheck,
   Check,
   CheckCircle2,
+  ChevronDown,
   Columns3,
   Compass,
   FileText,
@@ -31,6 +32,7 @@ import {
   Megaphone,
   Pause,
   Play,
+  Plus,
   RotateCcw,
   ShieldCheck,
   Sparkles,
@@ -50,6 +52,14 @@ import { fr } from '../i18n/fr'
 import { seriesStatusLabel, seriesStyle, seriesTypeLabel } from '../lib/display'
 import { categoryLabel, createSearchIndex, normalizeText, toDateLabel } from '../lib/search'
 import { isProfileComplete, missingProfileFields } from '../lib/profileCompleteness.ts'
+import { distanceKm, establishmentStrengths, findCityCoordinates, rankEstablishments } from '../lib/establishmentMatching.ts'
+import { buildOrientation } from '../lib/orientation.ts'
+import { buildStudyPath, matchEstablishmentsForDomain } from '../lib/roadmapBuilder.ts'
+import AdvanceResources from '../components/AdvanceResources'
+import Modal from '../components/Modal'
+import { STUDY_DOMAINS } from '../data/domains'
+import { careersForDomains, findAllCareers } from '../data/careers'
+import { HAITI_CITIES } from '../data/edumaps/departments'
 import { EDUMAPS_CATEGORIES } from '../data/edumaps/categories'
 import { EDUMAPS_ESTABLISHMENTS } from '../data/edumaps/establishments'
 
@@ -269,6 +279,181 @@ function ExplorerWelcome({ profile }) {
   )
 }
 
+/* Carte d'un domaine d'études (partagée entre domaines prioritaires et secondaires). */
+function DomainCard({ domain }) {
+  const advisorQ = encodeURIComponent(`Quelles spécialisations puis-je envisager dans le domaine « ${domain.label} » ?`)
+  return (
+    <div className="card flex h-full flex-col p-4">
+      <h3 className="font-title text-base font-semibold text-text">{domain.label}</h3>
+      <p className="mt-1 text-sm leading-relaxed text-muted">{domain.description}</p>
+      <p className="mt-2.5 text-xs font-semibold uppercase tracking-wide text-muted">{fr.explorer.domains.specializations}</p>
+      <div className="mt-1.5 flex flex-wrap gap-1.5">
+        {domain.specializations.map((s) => (
+          <span key={s} className="chip !py-0.5 !text-xs">{s}</span>
+        ))}
+      </div>
+      <p className="mt-3 text-xs font-semibold text-primary">
+        {fr.explorer.domains.establishmentsCount.replace('{count}', domain.count)}
+      </p>
+      <div className="mt-auto flex flex-wrap items-center gap-x-3 gap-y-1 pt-3">
+        <Link to="/edumaps" className="text-xs font-semibold text-primary hover:underline">{fr.explorer.domains.viewEstablishments}</Link>
+        <Link to={`/chat?q=${advisorQ}`} className="inline-flex items-center gap-1 text-xs font-medium text-muted hover:text-primary">
+          <Sparkles size={12} aria-hidden="true" /> {fr.explorer.domains.askAdvisor}
+        </Link>
+      </div>
+    </div>
+  )
+}
+
+/* Carte d'une carrière — hiérarchie claire, jaune EDUPATH pour le métier fort,
+   accès direct à la prévisualisation d'études. */
+function CareerCard({ career, isStrong, establishments, onPreviewStudies, onAddToRoadmap }) {
+  const advisorQ = encodeURIComponent(`Quel parcours dois-je suivre pour exercer le métier de ${career.title} ?`)
+  return (
+    <div className={`card flex h-full flex-col p-5 ${isStrong ? 'border-accent shadow-lift' : ''}`}>
+      <div className="flex items-start justify-between gap-3">
+        <h3 className="font-title text-lg font-semibold text-text">{career.title}</h3>
+        {isStrong && (
+          <span className="inline-flex shrink-0 items-center gap-1 rounded-pill bg-accent px-2.5 py-1 text-[11px] font-bold text-on-accent">
+            <Sparkles size={11} aria-hidden="true" /> {fr.explorer.careers.strongMatch}
+          </span>
+        )}
+      </div>
+      <p className="mt-1 text-sm leading-relaxed text-muted">{career.summary}</p>
+
+      <p className="mt-4 text-xs font-semibold uppercase tracking-wide text-muted">{fr.explorer.careers.missions}</p>
+      <ul className="mt-1.5 space-y-1">
+        {career.missions.map((m) => (
+          <li key={m} className="flex items-start gap-2 text-sm text-text-soft">
+            <span aria-hidden="true" className={`mt-1.5 h-1 w-1 shrink-0 rounded-full ${isStrong ? 'bg-accent' : 'bg-primary'}`} />
+            {m}
+          </li>
+        ))}
+      </ul>
+
+      <p className="mt-3 text-xs font-semibold uppercase tracking-wide text-muted">{fr.explorer.careers.skills}</p>
+      <div className="mt-1.5 flex flex-wrap gap-1.5">
+        {career.skills.map((s) => (
+          <span key={s} className="chip !py-0.5 !text-xs">{s}</span>
+        ))}
+      </div>
+
+      <p className="mt-3 text-xs font-semibold uppercase tracking-wide text-muted">{fr.explorer.careers.studies}</p>
+      <p className="mt-1 text-sm text-text-soft">{career.studies}</p>
+
+      {career.sectors && (
+        <>
+          <p className="mt-3 text-xs font-semibold uppercase tracking-wide text-muted">{fr.explorer.careers.perspectives}</p>
+          <p className="mt-1 text-sm text-text-soft">{career.sectors.join(' · ')}</p>
+        </>
+      )}
+      {career.haiti && (
+        <p className="mt-2 text-sm text-muted"><span className="font-semibold text-text-soft">{fr.explorer.careers.haiti} : </span>{career.haiti}</p>
+      )}
+
+      {establishments?.length > 0 && (
+        <>
+          <p className="mt-3 text-xs font-semibold uppercase tracking-wide text-muted">{fr.explorer.careers.establishments}</p>
+          <p className="mt-1 text-sm text-text-soft">{establishments.map((e) => e.name).join(' · ')}</p>
+        </>
+      )}
+
+      <div className="mt-auto pt-4">
+        <button
+          type="button"
+          onClick={() => onPreviewStudies(career)}
+          className={`btn w-full justify-center ${isStrong ? '!bg-accent !text-on-accent hover:!bg-accent-strong' : 'btn-primary'}`}
+        >
+          <Sparkles size={15} aria-hidden="true" /> {fr.explorer.careers.previewStudies}
+        </button>
+        <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1">
+          <Link to={`/chat?q=${advisorQ}`} className="inline-flex items-center gap-1 text-xs font-semibold text-primary hover:underline">
+            <Sparkles size={12} aria-hidden="true" /> {fr.explorer.careers.askAdvisor}
+          </Link>
+          <button type="button" onClick={() => onAddToRoadmap(career)} className="inline-flex items-center gap-1 text-xs font-medium text-muted hover:text-primary">
+            <Plus size={12} aria-hidden="true" /> {fr.explorer.careers.addToRoadmap}
+          </button>
+        </div>
+      </div>
+    </div>
+  )
+}
+
+/* Panneau de distance entre l'étudiant et un établissement (modale). */
+function DistancePanel({ result, studentCoords, profile, onClose }) {
+  const navigate = useNavigate()
+  const est = result?.est
+
+  // Ouvre EduMaps directement sur l'établissement concerné (?school=<id>).
+  const handleViewInEduMaps = () => {
+    const id = est?.id
+    onClose()
+    if (id) navigate(`/edumaps?school=${encodeURIComponent(id)}`)
+  }
+
+  return (
+    <Modal
+      open={Boolean(result)}
+      onClose={onClose}
+      title={fr.explorer.distance.title}
+      size="sm"
+      footer={
+        <div className="flex flex-wrap items-center gap-2">
+          {est?.id ? (
+            <button type="button" onClick={handleViewInEduMaps} className="btn !bg-accent !text-on-accent hover:!bg-accent-strong">
+              <MapPin size={15} aria-hidden="true" /> {fr.explorer.distance.viewInEduMaps}
+            </button>
+          ) : (
+            <span className="text-xs text-muted">{fr.explorer.distance.notFound}</span>
+          )}
+          <button type="button" className="btn btn-secondary" onClick={onClose}>
+            {fr.explorer.distance.close}
+          </button>
+        </div>
+      }
+    >
+      {!profile?.commune ? (
+        <div>
+          <p className="font-title text-base font-semibold text-text">{fr.explorer.distance.noAddress}</p>
+          <p className="mt-1.5 text-sm leading-relaxed text-muted">{fr.explorer.distance.noAddressCopy}</p>
+          <Link to="/profil" className="btn btn-primary btn-sm mt-3">{fr.explorer.distance.completeProfile}</Link>
+        </div>
+      ) : !est?.coordinates ? (
+        <div>
+          <p className="font-title text-base font-semibold text-text">{fr.explorer.distance.unavailable}</p>
+          <p className="mt-1.5 text-sm leading-relaxed text-muted">{fr.explorer.distance.approx}</p>
+        </div>
+      ) : studentCoords ? (
+        <div className="space-y-2">
+          <p className="text-sm">
+            <span className="text-muted">{fr.explorer.distance.from} : </span>
+            <span className="font-semibold text-text">{profile.commune}</span>
+          </p>
+          <p className="text-sm">
+            <span className="text-muted">{fr.explorer.distance.establishment} : </span>
+            <span className="font-semibold text-text">{est.name}</span>
+          </p>
+          <p className="text-sm">
+            <span className="text-muted">{fr.explorer.distance.to} : </span>
+            <span className="font-semibold text-text">{est.commune}</span>
+          </p>
+          <p className="text-sm">
+            <span className="text-muted">{fr.explorer.distance.distance} : </span>
+            <span className="font-title text-base font-bold text-primary">{distanceKm(studentCoords, est.coordinates).toFixed(1)} {fr.explorer.distance.km}</span>
+          </p>
+          <p className="pt-1 text-xs leading-relaxed text-muted">{fr.explorer.distance.approx}</p>
+        </div>
+      ) : (
+        <div>
+          <p className="font-title text-base font-semibold text-text">{fr.explorer.distance.noAddress}</p>
+          <p className="mt-1.5 text-sm leading-relaxed text-muted">{fr.explorer.distance.noAddressCopy}</p>
+          <Link to="/profil" className="btn btn-primary btn-sm mt-3">{fr.explorer.distance.completeProfile}</Link>
+        </div>
+      )}
+    </Modal>
+  )
+}
+
 export default function FiliereOverview() {
   const {
     series,
@@ -277,6 +462,10 @@ export default function FiliereOverview() {
     resources,
     categories,
     profile,
+    profileUpdatedAt,
+    roadmap,
+    addRoadmapItem,
+    setRoadmapPreview,
     assessment,
     savedSeriesIds,
     comparedSeriesIds,
@@ -285,6 +474,8 @@ export default function FiliereOverview() {
     setComparedSeriesSelection,
     addToast,
   } = useApp()
+
+  const navigate = useNavigate()
 
   const atelierRef = useRef(null)
 
@@ -302,6 +493,99 @@ export default function FiliereOverview() {
     }
     return counts
   }, [])
+
+  /* Établissements recommandés : pertinence académique (intérêts + objectifs)
+     d'abord, proximité ensuite. Classement déterministe et explicable. */
+  const recommendedEstablishments = useMemo(() => {
+    const ranked = rankEstablishments(EDUMAPS_ESTABLISHMENTS, {
+      situation: profile?.situation,
+      interests: profile?.interests || [],
+      goals: profile?.goals || [],
+      commune: profile?.commune,
+      department: profile?.department,
+    })
+    const academic = ranked.filter((r) => r.matchedInterests.length > 0)
+    const byProximity = ranked.filter((r) => r.matchedInterests.length === 0 && r.score > 0)
+    // Priorité à la pertinence académique, complétée par la proximité.
+    const selected = [...academic, ...byProximity].slice(0, 6)
+    return { selected, hasAcademicMatch: academic.length > 0 }
+  }, [profile?.situation, profile?.interests, profile?.goals, profile?.commune, profile?.department])
+
+  const roadmapDone = (roadmap?.steps || []).filter((s) => s.done).length
+  const roadmapTotal = (roadmap?.steps || []).length
+
+  /* Nombre d'établissements recensés proposant chaque domaine (données réelles). */
+  const domainCounts = useMemo(() => {
+    const haystacks = EDUMAPS_ESTABLISHMENTS.map((est) =>
+      normalizeText([est.name, est.summary, ...(est.programs || [])].filter(Boolean).join(' ')),
+    )
+    return STUDY_DOMAINS.map((domain) => ({
+      ...domain,
+      count: haystacks.filter((h) => domain.keywords.some((kw) => h.includes(normalizeText(kw)))).length,
+    }))
+  }, [])
+
+  /* Orientation personnalisée : domaines prioritaires / secondaires / complémentaires
+     + requête de recherche, recalculée à chaque changement de profil. */
+  const orientation = useMemo(() => {
+    const base = buildOrientation(profile, STUDY_DOMAINS)
+    const counts = Object.fromEntries(domainCounts.map((d) => [d.id, d.count]))
+    const withCount = (d) => ({ ...d, count: counts[d.id] || 0 })
+    return {
+      ...base,
+      priorityDomains: base.priorityDomains.map(withCount),
+      secondaryDomains: base.secondaryDomains.map(withCount),
+    }
+  }, [profile, domainCounts])
+
+  /* Carrières liées aux domaines prioritaires du profil + autres métiers à découvrir. */
+  const careers = useMemo(() => {
+    const priority = careersForDomains(orientation.domainIds)
+    const all = findAllCareers()
+    const discover = all.filter((c) => !priority.some((p) => p.id === c.id))
+    return { priority, discover }
+  }, [orientation.domainIds])
+
+  // Lance une prévisualisation de parcours pour un métier (sans rien enregistrer).
+  const handlePreviewStudies = (career) => {
+    const proposal = buildStudyPath(profile, career, STUDY_DOMAINS, EDUMAPS_ESTABLISHMENTS)
+    setRoadmapPreview(proposal)
+    navigate('/feuille-de-route')
+  }
+
+  /* Coordonnées de la ville de l'étudiant (source : HAITI_CITIES). */
+  const studentCoords = useMemo(
+    () => findCityCoordinates(profile?.commune || '', HAITI_CITIES),
+    [profile?.commune],
+  )
+
+  /* Indicateur discret de recalcul lors d'une modification effective du profil. */
+  const profileSignature = useMemo(
+    () => JSON.stringify({ s: profile?.situation, i: profile?.interests, g: profile?.goals, c: profile?.commune, d: profile?.department }),
+    [profile],
+  )
+  const prevSignatureRef = useRef(null)
+  const [personalizing, setPersonalizing] = useState(false)
+  const [distanceTarget, setDistanceTarget] = useState(null)
+  useEffect(() => {
+    const recentlyUpdated = typeof profileUpdatedAt === 'number' && profileUpdatedAt > 0 && Date.now() - profileUpdatedAt < 8000
+    const start = () => {
+      setPersonalizing(true)
+      const t = window.setTimeout(() => setPersonalizing(false), 5000)
+      return () => window.clearTimeout(t)
+    }
+    if (prevSignatureRef.current == null) {
+      prevSignatureRef.current = profileSignature
+      // Après une sauvegarde sur /profil puis navigation vers Explorer.
+      if (recentlyUpdated) return start()
+      return undefined
+    }
+    if (prevSignatureRef.current !== profileSignature) {
+      prevSignatureRef.current = profileSignature
+      return start()
+    }
+    return undefined
+  }, [profileSignature, profileUpdatedAt])
 
   const etapes = filieresData?.organisation?.etapes || []
   const troncCommun = filieresData?.organisation?.tronc_commun || []
@@ -501,8 +785,9 @@ export default function FiliereOverview() {
 
       {/* === 0. EXPLORATION ADAPTATIVE — PROFILS POST-SECONDAIRES === */}
       {!isSecondary && (
-        <section aria-labelledby="explorer-postsecondaire-heading" className="space-y-5">
-          <div className="hero-canvas relative overflow-hidden rounded-[24px] p-[16px] text-white shadow-lift sm:p-6 md:p-8">
+        <div className="space-y-6">
+          {/* HERO */}
+          <section className="hero-canvas relative overflow-hidden rounded-[24px] p-[16px] text-white shadow-lift sm:p-6 md:p-8">
             <HeroConstellationCanvas variant="stars" />
             <div className="relative z-10">
               <p className="flex flex-wrap items-center gap-[6px] text-xs font-semibold uppercase tracking-[0.12em] text-accent">
@@ -522,42 +807,315 @@ export default function FiliereOverview() {
                       : fr.explorer.apprentissageCopy}
               </p>
             </div>
-          </div>
+          </section>
 
-          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3 md:gap-4">
-            {EDUMAPS_CATEGORIES.map((cat) => {
-              const CatIcon = cat.id === 'universites' ? GraduationCap : cat.id === 'techniques' ? Wrench : Globe
-              const count = edumapsCategoryCounts[cat.id] || 0
-              const label = fr.explorer.categories[cat.id]?.label || cat.label
-              const hint = fr.explorer.categories[cat.id]?.hint || cat.infoHint
-              return (
-                <Link
-                  key={cat.id}
-                  to="/edumaps"
-                  className="card group flex h-full flex-col p-[18px] transition-all duration-200 hover:-translate-y-1 hover:border-primary-muted hover:shadow-lift"
-                >
-                  <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-primary-soft text-primary">
-                    <CatIcon size={19} aria-hidden="true" />
-                  </span>
-                  <h2 className="mt-3 font-title text-base font-semibold text-text">{label}</h2>
-                  <p className="mt-1.5 text-sm leading-relaxed text-muted">{hint}</p>
-                  <p className="mt-3 text-sm font-semibold text-primary">
-                    {count} {fr.explorer.countUnit} <ArrowRight size={14} className="inline" aria-hidden="true" />
-                  </p>
-                </Link>
-              )
-            })}
-          </div>
+          {/* INDICATEUR DE RECALCUL (après modification du profil) */}
+          {personalizing && (
+            <div className="animate-fade-in flex items-center gap-2 rounded-xl border border-primary-muted bg-primary-soft px-4 py-2.5 text-sm font-medium text-text" role="status">
+              <span className="h-2 w-2 shrink-0 rounded-full bg-primary animate-pulse-soft" aria-hidden="true" />
+              {fr.explorer.personalizing}
+            </div>
+          )}
+
+          {/* PROFIL D'ORIENTATION */}
+          <section className="rounded-card border border-line bg-surface p-5 sm:p-6" aria-label={fr.explorer.profile.eyebrow}>
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <p className="eyebrow">{fr.explorer.profile.eyebrow}</p>
+              <Link to="/profil" className="btn btn-ghost btn-sm">{fr.explorer.profile.modify}</Link>
+            </div>
+            <div className="mt-4 grid gap-4 sm:grid-cols-3">
+              <div>
+                <p className="text-xs font-semibold uppercase tracking-wide text-muted">{fr.explorer.profile.situationLabel}</p>
+                <p className="mt-1 text-sm font-semibold text-text">{fr.profile.situations.find((s) => s.id === situation)?.label || ''}</p>
+              </div>
+              <div>
+                <p className="text-xs font-semibold uppercase tracking-wide text-muted">{fr.explorer.profile.interestsLabel}</p>
+                {(profile?.interests || []).length > 0 ? (
+                  <div className="mt-1.5 flex flex-wrap gap-1.5">
+                    {(profile.interests || []).slice(0, 4).map((i) => <span key={i} className="chip !py-0.5 !text-xs">{i}</span>)}
+                  </div>
+                ) : <p className="mt-1 text-sm text-muted">{fr.explorer.profile.noInterests}</p>}
+              </div>
+              <div>
+                <p className="text-xs font-semibold uppercase tracking-wide text-muted">{fr.explorer.profile.goalsLabel}</p>
+                {(profile?.goals || []).length > 0 ? (
+                  <div className="mt-1.5 flex flex-wrap gap-1.5">
+                    {(profile.goals || []).slice(0, 3).map((g) => <span key={g} className="chip !py-0.5 !text-xs">{g}</span>)}
+                  </div>
+                ) : <p className="mt-1 text-sm text-muted">{fr.explorer.profile.noGoals}</p>}
+              </div>
+            </div>
+            <p className="mt-4 text-xs text-muted">
+              {fr.explorer.profile.locationLabel} : {profile?.commune || profile?.department || fr.explorer.profile.noLocation}
+            </p>
+          </section>
+
+          {/* ÉTABLISSEMENTS RECOMMANDÉS */}
+          <section aria-labelledby="explorer-recommended-heading">
+            <p className="eyebrow">{fr.explorer.recommended.eyebrow}</p>
+            <h2 id="explorer-recommended-heading" className="section-title mt-2">{fr.explorer.recommended.title}</h2>
+            <p className="section-copy mt-2">{fr.explorer.recommended.copy}</p>
+            {recommendedEstablishments.selected.length > 0 ? (
+              <div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+                {recommendedEstablishments.selected.map((result) => {
+                  const est = result.est
+                  const catLabel = fr.explorer.categories[est.category]?.label || est.category
+                  const status = est.verificationStatus === 'confirmed'
+                    ? fr.explorer.recommended.verified
+                    : est.verificationStatus === 'partial'
+                      ? fr.explorer.recommended.partial
+                      : fr.explorer.recommended.toVerify
+                  const proximityMeta = {
+                    proche: { label: fr.explorer.recommended.proximityProche, tone: 'text-success' },
+                    modere: { label: fr.explorer.recommended.proximityModere, tone: 'text-warning' },
+                    eloigne: { label: fr.explorer.recommended.proximityEloigne, tone: 'text-danger' },
+                    inconnu: { label: fr.explorer.recommended.proximityInconnu, tone: 'text-muted' },
+                  }[result.proximityLevel] || { label: '', tone: 'text-muted' }
+                  const strengths = establishmentStrengths(est, result)
+                  const advisorQ = encodeURIComponent(`Présente-moi les formations de ${est.name} qui correspondent à mon profil, et explique-moi pourquoi cet établissement me convient.`)
+                  return (
+                    <div key={est.id} className="card flex h-full flex-col p-4">
+                      <p className="text-xs font-semibold text-muted">{catLabel} · <span className="text-success">{status}</span></p>
+                      <Link to="/edumaps" className="mt-1.5 font-title text-base font-semibold text-text transition-colors hover:text-primary">{est.name}</Link>
+                      <p className="mt-0.5 text-sm text-muted">{est.commune}{est.department && est.department !== est.commune ? ` · ${est.department}` : ''}</p>
+                      {result.matchedPrograms.length > 0 && (
+                        <p className="mt-2 line-clamp-2 text-xs leading-relaxed text-muted">
+                          <span className="font-semibold text-text-soft">{fr.explorer.recommended.programs} : </span>
+                          {result.matchedPrograms.slice(0, 3).join(', ')}
+                        </p>
+                      )}
+                      <div className="mt-2.5 flex flex-wrap items-center gap-2">
+                        {result.matchedInterests.length > 0 ? (
+                          <span className="chip chip-accent !py-0.5 !text-xs">{fr.explorer.recommended.matchFor} : {result.matchedInterests[0]}</span>
+                        ) : (
+                          <span className="chip !py-0.5 !text-xs">{fr.explorer.recommended.proximityOnly}</span>
+                        )}
+                        <button
+                          type="button"
+                          onClick={() => setDistanceTarget(result)}
+                          className={`inline-flex items-center gap-1 text-xs font-semibold underline-offset-2 transition-colors hover:underline ${proximityMeta.tone}`}
+                          aria-label={`${fr.explorer.distance.title} : ${est.name}`}
+                        >
+                          <MapPin size={12} aria-hidden="true" /> {proximityMeta.label}
+                        </button>
+                      </div>
+                      {strengths.length > 0 && (
+                        <ul className="mt-2.5 space-y-1">
+                          {strengths.slice(0, 2).map((s) => (
+                            <li key={s} className="flex items-start gap-1.5 text-xs leading-relaxed text-muted">
+                              <span aria-hidden="true" className="mt-1.5 h-1 w-1 shrink-0 rounded-full bg-primary" />
+                              {s}
+                            </li>
+                          ))}
+                        </ul>
+                      )}
+                      <Link to={`/chat?q=${advisorQ}`} className="mt-auto inline-flex items-center gap-1 pt-3 text-xs font-semibold text-primary hover:underline">
+                        <Sparkles size={12} aria-hidden="true" /> {fr.explorer.recommended.askAdvisor}
+                      </Link>
+                    </div>
+                  )
+                })}
+              </div>
+            ) : (
+              <div className="mt-4 rounded-card border border-line bg-surface p-4 text-sm text-muted">
+                {fr.explorer.recommended.noMatch}{' '}
+                <Link to="/profil" className="font-semibold text-primary underline">{fr.explorer.profile.modify}</Link>
+              </div>
+            )}
+            <Link to="/edumaps" className="link-primary mt-3 inline-block text-sm">{fr.explorer.recommended.viewAll} →</Link>
+          </section>
+
+          {/* DOMAINES D'ÉTUDES */}
+          <section aria-labelledby="explorer-domains-heading">
+            <p className="eyebrow">{fr.explorer.domains.eyebrow}</p>
+            <h2 id="explorer-domains-heading" className="section-title mt-2">{fr.explorer.domains.title}</h2>
+            <p className="section-copy mt-2">{fr.explorer.domains.copy}</p>
+
+            {orientation.priorityDomains.length > 0 && (
+              <>
+                <p className="mt-5 text-xs font-semibold uppercase tracking-wide text-primary">{fr.explorer.domains.priorityLabel}</p>
+                <div className="mt-2.5 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+                  {orientation.priorityDomains.map((domain) => <DomainCard key={domain.id} domain={domain} />)}
+                </div>
+              </>
+            )}
+
+            {orientation.complementary.length > 0 && (
+              <div className="mt-5 rounded-card border border-line bg-surface-2/50 p-4">
+                <p className="text-xs font-semibold uppercase tracking-wide text-muted">{fr.explorer.domains.complementaryLabel}</p>
+                <p className="mt-1 text-sm text-muted">{fr.explorer.domains.complementaryCopy}</p>
+                <ul className="mt-2.5 grid gap-2 sm:grid-cols-3">
+                  {orientation.complementary.map((c) => (
+                    <li key={c.label} className="rounded-lg border border-line bg-surface p-2.5">
+                      <p className="text-sm font-semibold text-text">{c.label}</p>
+                      <p className="mt-0.5 text-xs leading-relaxed text-muted">{c.reason}</p>
+                    </li>
+                  ))}
+                </ul>
+                <p className="mt-2 text-xs text-muted">{fr.explorer.domains.complementaryNote}</p>
+              </div>
+            )}
+
+            {orientation.secondaryDomains.length > 0 && (
+              <details className="mt-5 group">
+                <summary className="flex min-h-[44px] cursor-pointer list-none items-center gap-2 font-title text-sm font-semibold text-text-soft transition-colors hover:text-primary [&::-webkit-details-marker]:hidden">
+                  <ChevronDown size={16} aria-hidden="true" className="transition-transform duration-200 group-open:rotate-180" />
+                  {fr.explorer.domains.secondaryLabel}
+                </summary>
+                <div className="mt-3 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+                  {orientation.secondaryDomains.map((domain) => <DomainCard key={domain.id} domain={domain} />)}
+                </div>
+              </details>
+            )}
+
+            <p className="mt-3 text-xs text-muted">{fr.explorer.domains.generalNote}</p>
+          </section>
+
+          {/* CARRIÈRES ET DÉBOUCHÉS */}
+          <section aria-labelledby="explorer-careers-heading">
+            <p className="eyebrow">{fr.explorer.careers.eyebrow}</p>
+            <h2 id="explorer-careers-heading" className="section-title mt-2">{fr.explorer.careers.title}</h2>
+            <p className="section-copy mt-2">{fr.explorer.careers.copy}</p>
+
+            {careers.priority.length > 0 ? (
+              <>
+                {/* Métier qui correspond le plus (mis en avant, jaune) */}
+                {careers.priority[0] && (
+                  <div className="mt-5">
+                    <CareerCard
+                      career={careers.priority[0]}
+                      isStrong
+                      establishments={matchEstablishmentsForDomain(EDUMAPS_ESTABLISHMENTS, STUDY_DOMAINS.find((d) => d.id === careers.priority[0].domainId), 2)}
+                      onPreviewStudies={handlePreviewStudies}
+                      onAddToRoadmap={(c) => {
+                        addRoadmapItem({ step: `Explorer le métier de ${c.title}` })
+                        addToast(fr.explorer.careers.addedToRoadmap, 'success')
+                      }}
+                    />
+                  </div>
+                )}
+
+                {/* Autres métiers prioritaires */}
+                {careers.priority.slice(1).length > 0 && (
+                  <div className="mt-4 grid gap-4 lg:grid-cols-2">
+                    {careers.priority.slice(1).map((career) => (
+                      <CareerCard
+                        key={career.id}
+                        career={career}
+                        establishments={matchEstablishmentsForDomain(EDUMAPS_ESTABLISHMENTS, STUDY_DOMAINS.find((d) => d.id === career.domainId), 2)}
+                        onPreviewStudies={handlePreviewStudies}
+                        onAddToRoadmap={(c) => {
+                          addRoadmapItem({ step: `Explorer le métier de ${c.title}` })
+                          addToast(fr.explorer.careers.addedToRoadmap, 'success')
+                        }}
+                      />
+                    ))}
+                  </div>
+                )}
+              </>
+            ) : (
+              <p className="mt-4 text-sm text-muted">{fr.explorer.careers.noCareers}</p>
+            )}
+
+            {/* Autres métiers à découvrir (repliés) */}
+            {careers.discover.length > 0 && (
+              <details className="mt-5 group">
+                <summary className="flex min-h-[44px] cursor-pointer list-none items-center gap-2 font-title text-sm font-semibold text-text-soft transition-colors hover:text-primary [&::-webkit-details-marker]:hidden">
+                  <ChevronDown size={16} aria-hidden="true" className="transition-transform duration-200 group-open:rotate-180" />
+                  {fr.explorer.careers.discover} ({careers.discover.length})
+                </summary>
+                <div className="mt-3 grid gap-4 lg:grid-cols-2">
+                  {careers.discover.map((career) => (
+                    <CareerCard
+                      key={career.id}
+                      career={career}
+                      establishments={matchEstablishmentsForDomain(EDUMAPS_ESTABLISHMENTS, STUDY_DOMAINS.find((d) => d.id === career.domainId), 2)}
+                      onPreviewStudies={handlePreviewStudies}
+                      onAddToRoadmap={(c) => {
+                        addRoadmapItem({ step: `Explorer le métier de ${c.title}` })
+                        addToast(fr.explorer.careers.addedToRoadmap, 'success')
+                      }}
+                    />
+                  ))}
+                </div>
+              </details>
+            )}
+
+            <p className="mt-3 text-xs text-muted">{fr.explorer.careers.disclaimer}</p>
+          </section>
+
+          {/* CATÉGORIES EDUMAPS */}
+          <section>
+            <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3 md:gap-4">
+              {EDUMAPS_CATEGORIES.map((cat) => {
+                const CatIcon = cat.id === 'universites' ? GraduationCap : cat.id === 'techniques' ? Wrench : Globe
+                const count = edumapsCategoryCounts[cat.id] || 0
+                const label = fr.explorer.categories[cat.id]?.label || cat.label
+                const hint = fr.explorer.categories[cat.id]?.hint || cat.infoHint
+                return (
+                  <Link
+                    key={cat.id}
+                    to="/edumaps"
+                    className="card group flex h-full flex-col p-[18px] transition-colors hover:border-primary-muted"
+                  >
+                    <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-primary-soft text-primary">
+                      <CatIcon size={19} aria-hidden="true" />
+                    </span>
+                    <h2 className="mt-3 font-title text-base font-semibold text-text">{label}</h2>
+                    <p className="mt-1.5 text-sm leading-relaxed text-muted">{hint}</p>
+                    <p className="mt-3 text-sm font-semibold text-primary">
+                      {count} {fr.explorer.countUnit} <ArrowRight size={14} className="inline" aria-hidden="true" />
+                    </p>
+                  </Link>
+                )
+              })}
+            </div>
+          </section>
+
+          {/* MA FEUILLE DE ROUTE */}
+          <section aria-label={fr.explorer.roadmap.eyebrow}>
+            {roadmap ? (
+              <div className="rounded-card border border-line bg-surface p-5 sm:p-6">
+                <p className="eyebrow">{fr.explorer.roadmap.eyebrow}</p>
+                <h2 className="section-title mt-2">{fr.explorer.roadmap.title}</h2>
+                {roadmap.objective && <p className="mt-2 text-sm font-semibold text-text">{roadmap.objective}</p>}
+                <div className="mt-3 flex items-center gap-3">
+                  <div className="h-2 flex-1 overflow-hidden rounded-full bg-surface-3">
+                    <div className="h-full rounded-full bg-primary" style={{ width: `${roadmapTotal ? Math.round((roadmapDone / roadmapTotal) * 100) : 0}%` }} />
+                  </div>
+                  <span className="text-xs font-semibold text-muted">{fr.explorer.roadmap.progress.replace('{done}', roadmapDone).replace('{total}', roadmapTotal)}</span>
+                </div>
+                <ul className="mt-4 space-y-1.5">
+                  {(roadmap.steps || []).slice(0, 4).map((step) => (
+                    <li key={step.id} className="flex items-start gap-2 text-sm">
+                      <span className={`mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full ${step.done ? 'bg-success' : 'bg-surface-3'}`} aria-hidden="true" />
+                      <span className={step.done ? 'text-muted line-through' : 'text-text-soft'}>{step.title}</span>
+                    </li>
+                  ))}
+                </ul>
+                <Link to="/feuille-de-route" className="btn btn-secondary btn-sm mt-4">{fr.explorer.roadmap.open}</Link>
+              </div>
+            ) : (
+              <div className="rounded-card border border-line bg-surface p-5 sm:p-6">
+                <p className="eyebrow">{fr.explorer.roadmap.eyebrow}</p>
+                <p className="mt-2 text-sm text-muted">{fr.explorer.roadmap.empty}</p>
+                <Link to="/feuille-de-route" className="btn btn-primary btn-sm mt-3">{fr.explorer.roadmap.cta}</Link>
+              </div>
+            )}
+          </section>
+
+          {/* ÊTRE EN AVANCE (recherche Web réelle) */}
+          <AdvanceResources profile={profile} searchQuery={orientation.searchQuery} />
 
           <div className="flex flex-wrap gap-2">
             <Link to="/edumaps" className="btn btn-primary">{fr.explorer.ctaMap}</Link>
             <Link to="/ressources" className="btn btn-secondary">{fr.explorer.ctaResources}</Link>
             <Link to="/chat" className="btn btn-ghost">{fr.explorer.ctaChat}</Link>
-            <Link to="/filieres" className="btn btn-ghost">{fr.explorer.ctaFilieres}</Link>
+            <Link to="/explorer" className="btn btn-ghost">{fr.explorer.ctaFilieres}</Link>
           </div>
 
           <p className="text-xs leading-relaxed text-muted">{fr.explorer.disclaimer}</p>
-        </section>
+        </div>
       )}
 
       {isSecondary && (
@@ -1741,6 +2299,8 @@ export default function FiliereOverview() {
 
         </>
       )}
+
+      <DistancePanel result={distanceTarget} studentCoords={studentCoords} profile={profile} onClose={() => setDistanceTarget(null)} />
     </div>
   )
 }

@@ -14,6 +14,8 @@ export const ALLOWED_ACTION_TYPES = [
   'map.compare',
   'map.route',
   'profile.update',
+  'roadmap.add',
+  'roadmap.preview',
   'ui.showResources',
   'ui.setPreference',
   'ui.navigate',
@@ -42,7 +44,7 @@ export const ALLOWED_INTERNAL_ROUTES = [
   '/login',
   '/bienvenue',
   '/admin',
-  '/filieres',
+  '/explorer',
   '/filieres/choisir',
   '/filieres/technologiques',
   '/filieres/pedagogique',
@@ -172,6 +174,24 @@ const ProfileUpdateSchema = z.object({
   }),
 })
 
+const RoadmapAddSchema = z.object({
+  type: z.literal('roadmap.add'),
+  payload: z.object({
+    objective: z.string().trim().min(1).max(200).optional(),
+    step: z.string().trim().min(1).max(160).optional(),
+  }),
+})
+
+// Propose une PRÉVISUALISATION de parcours (non enregistrée). L'objectif est
+// libre (ex. « ingénieur biomédical ») ; le client construit le parcours
+// déterministe à partir du profil, sans rien inventer.
+const RoadmapPreviewSchema = z.object({
+  type: z.literal('roadmap.preview'),
+  payload: z.object({
+    objective: z.string().trim().min(2).max(200),
+  }),
+})
+
 const UiShowResourcesSchema = z.object({
   type: z.literal('ui.showResources'),
   payload: z.object({
@@ -226,6 +246,8 @@ export const AgentActionSchema = z.discriminatedUnion('type', [
   MapCompareSchema,
   MapRouteSchema,
   ProfileUpdateSchema,
+  RoadmapAddSchema,
+  RoadmapPreviewSchema,
   UiShowResourcesSchema,
   UiSetPreferenceSchema,
   ValidUiNavigateSchema,

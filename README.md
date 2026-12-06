@@ -339,7 +339,7 @@ par Git ne font pas partie de cet inventaire.
 La situation académique de l'utilisateur (`ns3`, `ns4`, `fini_secondaire`,
 `universite`, `diplome`, `apprentissage`) est la **source de vérité** du profil :
 toute modification se propage immédiatement (sans rechargement) vers l'accueil,
-Explorer (`/filieres`), le tableau de bord, le comparateur et le conseiller IA.
+Explorer (`/explorer`), le tableau de bord, le comparateur et le conseiller IA.
 
 - **Explorer adaptatif** : les élèves du Nouveau Secondaire découvrent les quatre
   filières (SMP, SVT, SES, LLA) ; les profils post-secondaires voient directement

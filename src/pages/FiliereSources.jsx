@@ -71,7 +71,7 @@ export default function FiliereSources() {
             <Link to="/filieres/guide/resume" className="btn btn-secondary btn-sm !min-h-[44px] mt-3 w-full">{fr.filieres.guide.summaryCta}</Link>
           </section>
 
-          <Link to="/filieres" className="inline-flex min-h-[44px] items-center gap-1.5 text-xs font-semibold text-primary">
+          <Link to="/explorer" className="inline-flex min-h-[44px] items-center gap-1.5 text-xs font-semibold text-primary">
             <ArrowLeft size={13} aria-hidden="true" /> {fr.filieres.sources.back}
           </Link>
         </aside>

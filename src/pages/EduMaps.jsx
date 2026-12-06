@@ -274,7 +274,10 @@ export default function EduMaps() {
       if (found) {
         setSelectedEstablishment(found)
         setMobileSheetOpen(true)
-        setTimeout(() => mapRef.current?.flyTo(found.coordinates, 15), 250)
+        // Centrage uniquement si des coordonnées exploitables existent (jamais de panique sans coordonnées).
+        if (Array.isArray(found.coordinates) && found.coordinates.length >= 2) {
+          setTimeout(() => mapRef.current?.flyTo(found.coordinates, 15), 250)
+        }
       }
     }
   }, [searchParams]) // eslint-disable-line react-hooks/exhaustive-deps

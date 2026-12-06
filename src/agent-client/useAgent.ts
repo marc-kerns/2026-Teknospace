@@ -17,6 +17,11 @@ import {
   executeAgentAction,
   filterClientActions,
 } from './ActionDispatcher.ts'
+import { buildStudyPath } from '../lib/roadmapBuilder.ts'
+import type { MatchableEstablishment } from '../lib/establishmentMatching.ts'
+import { STUDY_DOMAINS } from '../data/domains'
+import { EDUMAPS_ESTABLISHMENTS } from '../data/edumaps/establishments'
+import { findCareerByText } from '../data/careers'
 
 // [TSA:EDIT-HERE] Clés localStorage utilisées pour persister réglages et discussions sur l'appareil de l'élève.
 const SETTINGS_STORAGE_KEY = 'ts-agent-01.settings.v1'
@@ -205,6 +210,8 @@ interface AppContextAgentBridge {
   profile: Record<string, unknown> | null
   isAuthenticated?: boolean
   updateProfile: (patch: Record<string, unknown>) => Promise<unknown>
+  addRoadmapItem?: (item: { objective?: string; step?: string }) => void
+  setRoadmapPreview?: (preview: unknown) => void
   setTheme: (mode: 'light' | 'dark' | 'system') => void
   setLanguage: (lang: 'fr' | 'ht') => Promise<boolean>
   addToast?: (message: string, tone?: 'success' | 'info' | 'warning' | 'danger') => void
@@ -213,7 +220,7 @@ interface AppContextAgentBridge {
 // [TSA:UI] [TSA:SETTINGS] Hook partagé entre le chat principal, le widget et les autres pages Edupath AI.
 export function useAgent(options: { pageContext?: AgentPageContext } = {}) {
   const navigate = useNavigate()
-  const { profile, isAuthenticated = false, updateProfile, setTheme, setLanguage, addToast } =
+  const { profile, isAuthenticated = false, updateProfile, addRoadmapItem, setRoadmapPreview, setTheme, setLanguage, addToast } =
     useApp() as unknown as AppContextAgentBridge
 
   const [settings, setSettingsState] = useState<AgentSettings>(() => {
@@ -327,16 +334,32 @@ export function useAgent(options: { pageContext?: AgentPageContext } = {}) {
     addToast?.('Réglages de TS-Agent 01 réinitialisés.', 'info')
   }, [addToast])
 
+  const previewRoadmap = useCallback(
+    (payload: { objective: string }) => {
+      const objective = String(payload?.objective || '').trim()
+      if (!objective) return
+      const career = findCareerByText(objective)
+      const proposal = buildStudyPath(profileRef.current as Record<string, unknown>, career, STUDY_DOMAINS, EDUMAPS_ESTABLISHMENTS as unknown as MatchableEstablishment[])
+      proposal.objective = objective
+      setRoadmapPreview?.(proposal)
+      navigate('/feuille-de-route')
+      addToast?.('Parcours préparé. Confirme-le pour l’enregistrer.', 'info')
+    },
+    [navigate, setRoadmapPreview, addToast],
+  )
+
   const dispatcherContext = useCallback(
     () => ({
       settings: settingsRef.current,
       navigate,
       updateProfile,
+      addRoadmapItem,
+      previewRoadmap,
       setTheme,
       setLanguage,
       addToast,
     }),
-    [navigate, updateProfile, setTheme, setLanguage, addToast],
+    [navigate, updateProfile, addRoadmapItem, previewRoadmap, setTheme, setLanguage, addToast],
   )
 
   const confirmPendingAction = useCallback(

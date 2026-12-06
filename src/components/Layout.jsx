@@ -23,7 +23,7 @@ import ChatWidget from './ChatWidget'
 
 const MOBILE_NAV = [
   { to: '/', key: 'home', label: 'Accueil', icon: Home, end: true },
-  { to: '/filieres', key: 'filieres', label: 'Filières', icon: Compass },
+  { to: '/explorer', key: 'filieres', label: 'Explorer', icon: Compass },
   { to: '/edumaps', key: 'edumaps', label: 'EduMaps', icon: MapIcon },
   { to: '/ressources', key: 'resources', label: 'Ressources', icon: LibraryBig },
   { to: '/chat', key: 'assistant', label: 'Assistant', icon: MessageCircle },

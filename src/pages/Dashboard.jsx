@@ -969,7 +969,7 @@ export default function Dashboard() {
 
         <div className="mt-4 grid gap-3 md:grid-cols-3">
           <Link
-            to="/filieres"
+            to="/explorer"
             className="group flex items-start gap-3 rounded-xl border border-line bg-surface-2 p-4 transition-colors hover:border-primary-muted hover:bg-primary-soft"
           >
             <span className="icon-box !h-10 !w-10 !rounded-xl">

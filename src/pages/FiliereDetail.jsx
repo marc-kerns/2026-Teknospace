@@ -129,7 +129,7 @@ export default function FiliereDetail() {
   return (
     <div className="page-container py-7 md:py-9">
       <nav className="mb-4 flex flex-wrap items-center gap-[6px] text-xs text-muted" aria-label={fr.common.breadcrumb}>
-        <Link to="/filieres" className="hover:text-primary">{fr.nav.filieres}</Link>
+        <Link to="/explorer" className="hover:text-primary">{fr.nav.filieres}</Link>
         <ChevronRight size={12} aria-hidden="true" />
         <Link to="/filieres/choisir" className="hover:text-primary">{fr.filieres.chooser.eyebrow}</Link>
         <ChevronRight size={12} aria-hidden="true" />

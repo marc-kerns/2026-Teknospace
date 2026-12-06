@@ -2,7 +2,7 @@
    (React.lazy) pour garder le premier chargement léger, utile avec une
    connexion instable. MODIFIER ICI : ajoutez une nouvelle page et sa route. */
 import { lazy, Suspense, useEffect } from 'react'
-import { Route, Routes, useLocation, Link } from 'react-router-dom'
+import { Route, Routes, useLocation, Link, Navigate } from 'react-router-dom'
 import { ArrowLeft, Compass } from 'lucide-react'
 import ErrorBoundary from './components/ErrorBoundary'
 import InAppWebViewer from './components/InAppWebViewer'
@@ -119,7 +119,8 @@ export default function App() {
             <Route path="mes-documents" element={<MyDocuments />} />
             <Route path="aide" element={<Help />} />
             <Route path="confidentialite" element={<Privacy />} />
-            <Route path="filieres" element={<FiliereOverview />} />
+            <Route path="explorer" element={<FiliereOverview />} />
+            <Route path="filieres" element={<Navigate to="/explorer" replace />} />
             <Route path="filieres/choisir" element={<FiliereChooser />} />
             <Route path="filieres/pedagogique" element={<FilierePedagogique />} />
             <Route path="filieres/comparateur" element={<FiliereComparator />} />

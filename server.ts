@@ -34,6 +34,8 @@ loadLocalEnvFiles()
 import healthHandler from './api/health.js'
 import chatHandler from './api/chat.js'
 import agentHandler from './ts-agent-01/api/agent.ts'
+import searchResourcesHandler from './ts-agent-01/api/searchResources.ts'
+import verifyDomainHandler from './ts-agent-01/api/verifyDomain.ts'
 import filieresHandler from './api/filieres.js'
 import teamHandler from './api/team.js'
 import resourcesHandler from './api/resources.js'
@@ -104,6 +106,8 @@ async function startServer() {
   app.all('/api/health', wrapApi(healthHandler as ApiHandler))
   app.all('/api/chat', wrapApi(chatHandler as ApiHandler))
   app.all('/api/agent', wrapApi(agentHandler as unknown as ApiHandler))
+  app.all('/api/agent/search', wrapApi(searchResourcesHandler as unknown as ApiHandler))
+  app.all('/api/agent/verify-domain', wrapApi(verifyDomainHandler as unknown as ApiHandler))
   app.all('/api/filieres', wrapApi(filieresHandler as ApiHandler))
   app.all('/api/filieres/:related/related', (req: Request, res: Response) => {
     const related = String(req.params.related || '')

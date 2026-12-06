@@ -12,7 +12,7 @@ import {
 import { fr } from '../i18n/fr'
 
 const LINKS = [
-  { to: '/filieres', label: fr.filieres.overview.cardOverview, icon: BookOpenCheck, end: true },
+  { to: '/explorer', label: fr.filieres.overview.cardOverview, icon: BookOpenCheck, end: true },
   { to: '/filieres/choisir', label: fr.filieres.overview.cardChoose, icon: Compass },
   { to: '/filieres/comparateur', label: fr.filieres.overview.cardCompare, icon: Columns3 },
   { to: '/filieres/guide', label: fr.filieres.overview.cardGuide, icon: ListChecks },

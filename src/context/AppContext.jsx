@@ -91,7 +91,7 @@ function profileFromUser(user) {
     academicNotes: user.academicNotes || '',
     langue: user.langue || 'fr',
     mustChangePassword: Boolean(user.mustChangePassword),
-    onboardingComplete: Boolean(user.level && (user.interests || []).length),
+    onboardingComplete: Boolean(user.situation && (user.interests || []).length),
     isDemo: false,
   }
 }
@@ -126,12 +126,14 @@ export function AppProvider({ children }) {
   const [comparedSeriesIds, setComparedSeriesIdsState] = useState(() => getComparedSeries())
   const [assessment, setAssessmentState] = useState(null)
   const [roadmap, setRoadmapState] = useState(() => getRoadmap())
+  const [roadmapPreview, setRoadmapPreviewState] = useState(null)
   const [checklist, setChecklistState] = useState(() => getGuideChecklist())
   const [notificationPrefs, setNotificationPrefsState] = useState(() => getNotifications())
   const [activity, setActivity] = useState(() => getActivity())
   const [resourceViews, setResourceViews] = useState(() => getResourceViews())
   const [reports, setReports] = useState(() => getAssistantReports())
   const [verificationTick, setVerificationTick] = useState(0)
+  const [profileUpdatedAt, setProfileUpdatedAt] = useState(0)
   const authLoadedRef = useRef(false)
   const authMeInFlightRef = useRef(null)
 
@@ -474,6 +476,7 @@ export function AppProvider({ children }) {
       nextUser = mergeWithFirebaseUser(data.user, currentFb, cloudProfile)
     }
     setUser(nextUser)
+    setProfileUpdatedAt(Date.now())
     return nextUser
   }, [mergeWithFirebaseUser])
 
@@ -702,6 +705,74 @@ export function AppProvider({ children }) {
     })
   }, [])
 
+  // Ajoute une recommandation (objectif / étape) à la feuille de route, proposée par le conseiller IA.
+  const addRoadmapItem = useCallback((item = {}) => {
+    const objective = String(item?.objective || '').trim().slice(0, 200)
+    const stepTitle = String(item?.step || '').trim().slice(0, 160)
+    setRoadmapState((current) => {
+      if (!current) {
+        const next = {
+          objective: objective || 'Mon parcours',
+          situation: '',
+          domain: '',
+          steps: stepTitle ? [{ id: generateId('step'), title: stepTitle, done: false }] : [],
+          updatedAt: new Date().toISOString(),
+        }
+        setRoadmap(next)
+        return next
+      }
+      const next = {
+        ...current,
+        ...(objective ? { objective } : {}),
+        steps: stepTitle
+          ? [...(current.steps || []), { id: generateId('step'), title: stepTitle, done: false }]
+          : current.steps || [],
+      }
+      setRoadmap(next)
+      return next
+    })
+  }, [])
+
+  // --- Prévisualisation de parcours (proposition non enregistrée) ---
+  const setRoadmapPreview = useCallback((preview) => {
+    setRoadmapPreviewState(preview)
+    return preview
+  }, [])
+
+  const clearRoadmapPreview = useCallback(() => {
+    setRoadmapPreviewState(null)
+  }, [])
+
+  // Confirme la prévisualisation : elle devient la feuille de route enregistrée.
+  const confirmRoadmap = useCallback(() => {
+    setRoadmapPreviewState((preview) => {
+      if (!preview) return preview
+      const confirmed = {
+        ...preview,
+        status: 'confirmed',
+        steps: (preview.steps || []).map((s) => ({ ...s, status: s.status === 'review' ? 'todo' : s.status })),
+        updatedAt: new Date().toISOString(),
+      }
+      setRoadmapState(confirmed)
+      setRoadmap(confirmed)
+      return null
+    })
+  }, [])
+
+  // Met à jour le statut d'une étape de la feuille de route (todo → en cours → terminé → à revoir).
+  const setRoadmapStepStatus = useCallback((stepId, status) => {
+    setRoadmapState((current) => {
+      if (!current) return current
+      const next = {
+        ...current,
+        steps: (current.steps || []).map((step) => (step.id === stepId ? { ...step, status } : step)),
+        updatedAt: new Date().toISOString(),
+      }
+      setRoadmap(next)
+      return next
+    })
+  }, [])
+
   const updateNotificationPrefs = useCallback((prefs) => {
     setNotificationPrefsState(prefs)
     setNotifications(prefs)
@@ -887,6 +958,7 @@ export function AppProvider({ children }) {
       user,
       firebaseUser,
       verificationTick,
+      profileUpdatedAt,
       isAuthenticated: Boolean(firebaseUser),
       profile,
       isDemo,
@@ -942,6 +1014,12 @@ export function AppProvider({ children }) {
       saveRoadmap,
       toggleRoadmapStep,
       updateRoadmapObjective,
+      addRoadmapItem,
+      roadmapPreview,
+      setRoadmapPreview,
+      clearRoadmapPreview,
+      confirmRoadmap,
+      setRoadmapStepStatus,
       checklist,
       toggleChecklistItem,
       resetChecklist,
@@ -964,14 +1042,14 @@ export function AppProvider({ children }) {
       limits: { resources: 3, series: 3 },
     }),
     [
-      user, firebaseUser, verificationTick, profile, isDemo, isAdmin, isStudent, authLoading, serverConfig,
+      user, firebaseUser, verificationTick, profileUpdatedAt, profile, isDemo, isAdmin, isStudent, authLoading, serverConfig,
       updateProfile, completeOnboarding, refreshAuth, logout, resendVerificationEmail, refreshVerificationStatus,
       filieresData, series, filieresLoading, refreshFilieres,
       resources, catalogResources, myResources, previewResources, adminResources, categories,
       refreshMyResources, refreshCatalog, refreshAdminResources, refreshPreview, savedResourceIds, toggleSavedResource,
       themeMode, setTheme, language, setLanguage, comparedResourceIds, toggleComparedResource,
       savedSeriesIds, comparedSeriesIds, toggleSavedSeries, toggleComparedSeries, setComparedSeriesSelection,
-      assessment, saveAssessmentResult, resetAssessment, roadmap, saveRoadmap, toggleRoadmapStep, updateRoadmapObjective, checklist, toggleChecklistItem, resetChecklist,
+      assessment, saveAssessmentResult, resetAssessment, roadmap, saveRoadmap, toggleRoadmapStep, updateRoadmapObjective, addRoadmapItem, roadmapPreview, setRoadmapPreview, clearRoadmapPreview, confirmRoadmap, setRoadmapStepStatus, checklist, toggleChecklistItem, resetChecklist,
       notificationPrefs, updateNotificationPrefs, activity, resourceViews, viewResource, reports, reportAssistant,
       eraseLocalPreferences, deleteAllUserData, deleteProfile, syncEduMapsFavorites, addToast, dismissToast,
     ],

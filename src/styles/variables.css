@@ -17,9 +17,9 @@
   --color-primary-muted: #c6bff7;
   --color-on-primary: #ffffff;
 
-  --color-accent: #f6c945;
-  --color-accent-strong: #dda914;
-  --color-accent-soft: #fef7dc;
+  --color-accent: #fec204;
+  --color-accent-strong: #d99a00;
+  --color-accent-soft: #fff4d1;
   --color-on-accent: #21165f;
 
   /* === ÉTATS SÉMANTIQUES === */
@@ -88,9 +88,9 @@
 
   --gradient-primary: linear-gradient(135deg, #5141df 0%, #3728ab 55%, #21165f 100%);
   --gradient-hero: radial-gradient(circle at 18% 12%, rgba(81, 65, 223, 0.16), transparent 36%),
-    radial-gradient(circle at 88% 10%, rgba(246, 201, 69, 0.18), transparent 28%),
+    radial-gradient(circle at 88% 10%, rgba(254, 194, 4, 0.16), transparent 28%),
     linear-gradient(180deg, #ffffff 0%, #f6f6fb 100%);
-  --gradient-accent: linear-gradient(135deg, #fae08c 0%, #f6c945 100%);
+  --gradient-accent: linear-gradient(135deg, #fecf4d 0%, #fec204 100%);
 
   --transition-fast: 150ms cubic-bezier(0.22, 1, 0.36, 1);
   --transition-base: 220ms cubic-bezier(0.22, 1, 0.36, 1);
@@ -111,9 +111,9 @@
   --color-primary-muted: #42398a;
   --color-on-primary: #ffffff;
 
-  --color-accent: #f6c945;
+  --color-accent: #fec204;
   --color-accent-strong: #f9d66e;
-  --color-accent-soft: #362c12;
+  --color-accent-soft: #3a2b13;
   --color-on-accent: #21165f;
 
   --color-success: #34d399;
@@ -162,9 +162,9 @@
 
   --gradient-primary: linear-gradient(135deg, #5141df 0%, #3728ab 55%, #21165f 100%);
   --gradient-hero: radial-gradient(circle at 18% 12%, rgba(123, 110, 246, 0.22), transparent 36%),
-    radial-gradient(circle at 88% 10%, rgba(246, 201, 69, 0.12), transparent 28%),
+    radial-gradient(circle at 88% 10%, rgba(254, 194, 4, 0.1), transparent 28%),
     linear-gradient(180deg, #110e2e 0%, #09071e 100%);
-  --gradient-accent: linear-gradient(135deg, #d9a416 0%, #f6c945 100%);
+  --gradient-accent: linear-gradient(135deg, #d99a00 0%, #fec204 100%);
 
   color-scheme: dark;
 }

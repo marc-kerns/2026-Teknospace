@@ -153,7 +153,7 @@ export default function Help() {
           return (
             <Link
               key={item.title}
-              to={index === 0 ? '/filieres' : index === 1 ? '/chat' : '/filieres/guide/resume'}
+              to={index === 0 ? '/explorer' : index === 1 ? '/chat' : '/filieres/guide/resume'}
               className="card card-hover flex items-start gap-[12px] p-[16px] sm:p-5"
             >
               <span className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl ${index === 0 ? 'bg-primary-soft text-primary' : index === 1 ? 'bg-accent-soft text-[var(--color-warning)]' : 'bg-success-soft text-success'}`}>

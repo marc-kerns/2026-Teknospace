@@ -41,6 +41,8 @@ export interface DispatcherContext {
   navigate?: (to: string) => void
   openWebPage?: (payload: { url: string; title?: string }) => boolean | void
   updateProfile?: (patch: Record<string, unknown>) => Promise<unknown>
+  addRoadmapItem?: (item: { objective?: string; step?: string }) => void
+  previewRoadmap?: (payload: { objective: string }) => void
   setTheme?: (mode: 'light' | 'dark' | 'system') => void
   setLanguage?: (lang: 'fr' | 'ht') => Promise<boolean> | void
   addToast?: (message: string, tone?: 'success' | 'info' | 'warning' | 'danger') => void
@@ -116,6 +118,10 @@ export function describeActionLabel(action: AgentAction): string {
     }
     case 'profile.update':
       return `Mettre à jour ton profil (${Object.keys(action.payload).join(', ')})`
+    case 'roadmap.add':
+      return `Ajouter à ma feuille de route${action.payload.step ? ` : ${action.payload.step}` : ''}`
+    case 'roadmap.preview':
+      return `Préparer un parcours d'études : ${action.payload.objective}`
     case 'ui.showResources':
       return `Afficher les ressources${action.payload.query ? ` « ${action.payload.query} »` : ''}`
     case 'ui.setPreference':
@@ -191,6 +197,33 @@ export async function executeAgentAction(candidate: unknown, ctx: DispatcherCont
         return true
       } catch {
         ctx.addToast?.('Impossible de mettre à jour le profil.', 'danger')
+        return false
+      }
+    }
+    return false
+  }
+
+  if (action.type === 'roadmap.add') {
+    if (ctx.addRoadmapItem) {
+      try {
+        ctx.addRoadmapItem(action.payload)
+        ctx.addToast?.('Ajouté à ta feuille de route.', 'success')
+        return true
+      } catch {
+        ctx.addToast?.("Impossible d'ajouter à la feuille de route.", 'danger')
+        return false
+      }
+    }
+    return false
+  }
+
+  if (action.type === 'roadmap.preview') {
+    if (ctx.previewRoadmap) {
+      try {
+        ctx.previewRoadmap(action.payload)
+        return true
+      } catch {
+        ctx.addToast?.('Impossible de préparer ce parcours.', 'danger')
         return false
       }
     }

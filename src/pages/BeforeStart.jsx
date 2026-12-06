@@ -33,7 +33,7 @@ export default function BeforeStart() {
             <Link to="/bienvenue" className="btn btn-primary w-full min-[420px]:w-auto">
               {fr.beforeStart.cta} <ArrowRight size={16} aria-hidden="true" />
             </Link>
-            <Link to="/filieres" className="btn btn-secondary w-full min-[420px]:w-auto">
+            <Link to="/explorer" className="btn btn-secondary w-full min-[420px]:w-auto">
               {fr.beforeStart.ctaGuest}
             </Link>
           </>

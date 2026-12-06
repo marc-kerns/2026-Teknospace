@@ -55,7 +55,7 @@ export const UI_ACTION_TOOL_DEFINITION = {
           to: {
             type: 'string',
             description:
-              'Route interne autorisée commençant par / (ex. /, /avant-de-commencer, /tableau-de-bord, /mon-parcours, /mes-pistes, /edumaps, /ressources, /ressources/res-001, /evaluation, /progression, /filieres, /filieres/choisir, /filieres/comparateur, /filieres/technologiques, /filieres/pedagogique, /filieres/guide, /filieres/guide/resume, /filieres/ancien-nouveau, /filieres/sources, /filieres/series/svt, /mes-documents, /profil, /aide, /confidentialite).',
+              'Route interne autorisée commençant par / (ex. /, /avant-de-commencer, /tableau-de-bord, /mon-parcours, /mes-pistes, /edumaps, /ressources, /ressources/res-001, /evaluation, /progression, /explorer, /filieres/choisir, /filieres/comparateur, /filieres/technologiques, /filieres/pedagogique, /filieres/guide, /filieres/guide/resume, /filieres/ancien-nouveau, /filieres/sources, /filieres/series/svt, /mes-documents, /profil, /aide, /confidentialite).',
           },
           url: {
             type: 'string',

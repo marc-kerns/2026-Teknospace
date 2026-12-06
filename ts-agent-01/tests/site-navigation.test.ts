@@ -180,7 +180,7 @@ const allRouteQueries: Array<[string, string]> = [
   ['Ouvre /login', '/connexion'],
   ['Ouvre bienvenue', '/bienvenue'],
   ['Ouvre admin', '/admin'],
-  ['Ouvre les filières', '/filieres'],
+  ['Ouvre Explorer', '/explorer'],
   ['Ouvre choisir sa série', '/filieres/choisir'],
   ['Ouvre le comparateur', '/filieres/comparateur'],
   ['Ouvre les séries technologiques', '/filieres/technologiques'],

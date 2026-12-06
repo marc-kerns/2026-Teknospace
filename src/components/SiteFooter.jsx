@@ -23,7 +23,7 @@ export default function SiteFooter({ homeAnchors = false }) {
             <div>
               <p className="text-xs font-bold uppercase tracking-wider text-muted">{copy.modules}</p>
               <ul className="mt-3 space-y-2 text-sm">
-                <li><Link to="/filieres" className="inline-flex min-h-[36px] items-center text-text-soft transition-colors hover:text-primary">{copy.filieres}</Link></li>
+                <li><Link to="/explorer" className="inline-flex min-h-[36px] items-center text-text-soft transition-colors hover:text-primary">{copy.filieres}</Link></li>
                 <li><Link to="/edumaps" className="inline-flex min-h-[36px] items-center text-text-soft transition-colors hover:text-primary">{copy.edumaps}</Link></li>
                 <li><Link to="/ressources" className="inline-flex min-h-[36px] items-center text-text-soft transition-colors hover:text-primary">{copy.resources}</Link></li>
                 <li><Link to="/chat" className="inline-flex min-h-[36px] items-center text-text-soft transition-colors hover:text-primary">{copy.assistant}</Link></li>

@@ -19,10 +19,12 @@ import {
   Sun,
   Trash2,
   UserRound,
+  X,
 } from 'lucide-react'
 import PageHeader from '../components/PageHeader'
 import Badge from '../components/Badge'
 import Modal from '../components/Modal'
+import CustomDomain from '../components/CustomDomain'
 import { PageLoading } from '../components/LoadingState'
 import Select from '../components/ui/Select'
 import { fr, LANGUAGES } from '../i18n/fr'
@@ -92,7 +94,6 @@ export default function Profile() {
   const [form, setForm] = useState({
     firstName: '',
     situation: '',
-    level: '',
     region: 'port-au-prince',
     department: 'ouest',
     commune: '',
@@ -113,7 +114,6 @@ export default function Profile() {
     setForm({
       firstName: profile.firstName || '',
       situation: profile.situation || '',
-      level: profile.level || '',
       region: nextRegion,
       department: nextDepartment,
       commune: profile.commune || '',
@@ -149,6 +149,19 @@ export default function Profile() {
   }
   const toggleInterest = (interest) => updateField('interests', form.interests.includes(interest) ? form.interests.filter((item) => item !== interest) : [...form.interests, interest])
   const toggleGoal = (goal) => updateField('goals', form.goals.includes(goal) ? form.goals.filter((item) => item !== goal) : [...form.goals, goal])
+
+  // Domaines personnalisés = centres d'intérêt qui ne font pas partie de la liste standard.
+  const customDomains = form.interests.filter((interest) => !fr.onboarding.interests.includes(interest))
+  const addCustomDomain = (domain) => {
+    if (!form.interests.includes(domain)) {
+      updateField('interests', [...form.interests, domain])
+      addToast(fr.profile.customDomain.added, 'success')
+    }
+  }
+  const removeCustomDomain = (domain) => {
+    updateField('interests', form.interests.filter((item) => item !== domain))
+    addToast(fr.profile.customDomain.removed, 'info')
+  }
 
   const saveIdentity = async (event) => {
     event.preventDefault()
@@ -230,7 +243,7 @@ export default function Profile() {
           )}
           <div className="min-w-0 flex-1">
             <div className="flex flex-wrap items-center gap-2"><h2 className="font-title text-xl font-bold text-text sm:text-2xl">{profileName}</h2><Badge tone="success">{identity}</Badge></div>
-            <p className="mt-1 break-words text-sm text-muted">{user?.email || 'Profil local'} · {form.level ? fr.onboarding.levels.find((item) => item.id === form.level)?.detail : fr.profile.levelNotSet}</p>
+            <p className="mt-1 break-words text-sm text-muted">{user?.email || 'Profil local'} · {form.situation ? fr.profile.situations.find((item) => item.id === form.situation)?.short : fr.profile.situationNotSet}</p>
             <div className="mt-2 flex flex-wrap gap-1.5">{form.interests.slice(0, 4).map((interest) => <span key={interest} className="chip !py-0.5 !text-xs"><Check size={10} aria-hidden="true" /> {interest}</span>)}</div>
           </div>
         </div>
@@ -251,20 +264,8 @@ export default function Profile() {
                       value={form.situation}
                       onChange={(value) => updateField('situation', value)}
                       options={[
-                        { value: '', label: fr.profile.levelNotSet },
+                        { value: '', label: fr.profile.situationNotSet },
                         ...fr.profile.situations.map((item) => ({ value: item.id, label: item.label })),
-                      ]}
-                    />
-                  </div>
-                  <div>
-                    <label htmlFor="profile-level" className="label">{fr.profile.level}</label>
-                    <Select
-                      id="profile-level"
-                      value={form.level}
-                      onChange={(value) => updateField('level', value)}
-                      options={[
-                        { value: '', label: fr.profile.levelNotSet },
-                        ...fr.onboarding.levels.map((item) => ({ value: item.id, label: `${item.label} — ${item.detail}` })),
                       ]}
                     />
                   </div>
@@ -293,7 +294,7 @@ export default function Profile() {
                   <div><label htmlFor="profile-school" className="label">{fr.profile.school}</label><input id="profile-school" className="input" value={form.school} onChange={(event) => updateField('school', event.target.value)} placeholder={fr.profile.schoolPlaceholder} /></div>
                   <div className="sm:col-span-2"><label htmlFor="profile-notes" className="label">{fr.profile.academicNotes}</label><textarea id="profile-notes" rows={2} className="textarea" value={form.academicNotes} onChange={(event) => updateField('academicNotes', event.target.value)} placeholder={fr.profile.academicNotesPlaceholder} /><p className="mt-1 text-xs leading-relaxed text-muted sm:text-sm">{fr.profile.academicNotesHint}</p></div>
                 </div>
-                <fieldset className="mt-4"><legend className="label">{fr.profile.interests}</legend><div className="flex flex-wrap gap-[8px]">{fr.onboarding.interests.map((interest) => <button key={interest} type="button" onClick={() => toggleInterest(interest)} aria-pressed={form.interests.includes(interest)} className={`chip min-h-[40px] sm:min-h-[34px] !py-1.5 ${form.interests.includes(interest) ? 'chip-active' : ''}`}>{form.interests.includes(interest) && <Check size={11} aria-hidden="true" />}{interest}</button>)}</div></fieldset>
+                <fieldset className="mt-4"><legend className="label">{fr.profile.interests}</legend><div className="flex flex-wrap gap-[8px]">{fr.onboarding.interests.map((interest) => <button key={interest} type="button" onClick={() => toggleInterest(interest)} aria-pressed={form.interests.includes(interest)} className={`chip min-h-[40px] sm:min-h-[34px] !py-1.5 ${form.interests.includes(interest) ? 'chip-active' : ''}`}>{form.interests.includes(interest) && <Check size={11} aria-hidden="true" />}{interest}</button>)}{customDomains.map((interest) => <button key={interest} type="button" onClick={() => removeCustomDomain(interest)} aria-pressed="true" title={fr.profile.customDomain.remove} className="chip chip-active min-h-[40px] sm:min-h-[34px] !py-1.5"><Check size={11} aria-hidden="true" />{interest}<X size={12} className="ml-1 opacity-70" aria-hidden="true" /></button>)}</div><div className="mt-3"><CustomDomain interests={form.interests} onAdd={addCustomDomain} /></div></fieldset>
                 <fieldset className="mt-4"><legend className="label">{fr.profile.goals}</legend><div className="flex flex-wrap gap-[8px]">{goalOptions.map((goal) => <button key={goal} type="button" onClick={() => toggleGoal(goal)} aria-pressed={form.goals.includes(goal)} className={`chip min-h-[40px] sm:min-h-[34px] !py-1.5 ${form.goals.includes(goal) ? 'chip-active' : ''}`}>{goal}</button>)}</div></fieldset>
                 <div className="mt-5 flex flex-wrap items-center gap-[8px]"><button type="submit" className="btn btn-primary" disabled={busy}><Save size={15} aria-hidden="true" /> {fr.profile.save}</button><Link to="/progression" className="btn btn-ghost">{fr.nav.journey}</Link></div>
             </form>

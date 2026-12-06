@@ -128,12 +128,12 @@ export const SITE_PAGES: SitePageEntry[] = [
     keywords: ['ressources', 'catalogue', 'liens', 'bourses', 'en ligne', 'cours', 'emploi', 'repertoire'],
   },
   {
-    path: '/filieres',
-    title: 'Filières du Nouveau Secondaire',
+    path: '/explorer',
+    title: 'Explorer',
     category: 'filieres',
-    summary: 'Vue d’ensemble de l’organisation NS1 à NS4, du tronc commun et des séries du Nouveau Secondaire en Haïti.',
-    features: ['Étapes NS1–NS4', 'Matières du tronc commun', 'Accès vers toutes les séries'],
-    keywords: ['filieres', 'nouveau secondaire', 'ns1', 'ns2', 'ns3', 'ns4', 'tronc commun', 'series', 'bac'],
+    summary: 'Compagnon d’orientation personnalisé : filières du secondaire (NS1–NS4, séries SMP/SVT/SES/LLA), domaines d’études, établissements recommandés, carrières et ressources.',
+    features: ['Recommandations personnalisées selon ton profil', 'Domaines d’études et carrières', 'Filières NS1–NS4 et séries du Nouveau Secondaire'],
+    keywords: ['explorer', 'orientation', 'filieres', 'domaines', 'carrieres', 'nouveau secondaire', 'ns1', 'ns2', 'ns3', 'ns4', 'series', 'etablissements'],
   },
   {
     path: '/filieres/choisir',
@@ -503,7 +503,7 @@ export function runSearchSiteTool(
   if (overviewRequested) {
     const keyPaths = new Set([
       '/',
-      '/filieres',
+      '/explorer',
       '/filieres/comparateur',
       '/evaluation',
       '/edumaps',
