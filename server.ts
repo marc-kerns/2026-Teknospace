@@ -1,5 +1,6 @@
 import fs from 'node:fs'
 import path from 'node:path'
+import http from 'node:http'
 import express from 'express'
 import type { NextFunction, Request, Response } from 'express'
 
@@ -66,6 +67,7 @@ function wrapApi(handler: ApiHandler) {
 
 async function startServer() {
   const app = express()
+  const httpServer = http.createServer(app)
   const port = Number(process.env.PORT) || 3000
   const isProd = process.env.NODE_ENV === 'production'
 
@@ -131,7 +133,11 @@ async function startServer() {
   if (!isProd) {
     const { createServer: createViteServer } = await import('vite')
     const vite = await createViteServer({
-      server: { middlewareMode: true },
+      server: {
+        middlewareMode: true,
+        hmr: { server: httpServer },
+        allowedHosts: true,
+      },
       appType: 'spa',
     })
     app.use(vite.middlewares)
@@ -170,7 +176,7 @@ async function startServer() {
     })
   }
 
-  app.listen(port, '0.0.0.0', () => {
+  httpServer.listen(port, '0.0.0.0', () => {
     console.log(`[Edupath AI] Serveur prêt sur http://0.0.0.0:${port} (${isProd ? 'production' : 'développement'})`)
   })
 }
