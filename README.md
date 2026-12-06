@@ -156,14 +156,21 @@ src/
     Admin.jsx            # espace administrateur
 ```
 
-## Réutilisation du code et inventaire Edupath AI
+## Origine et évolution du projet
 
-TeknoSpace s’appuie sur une première application d’orientation scolaire appelée
-**Edupath AI**, conçue pour les élèves du secondaire en Haïti. Avec l’autorisation
-de ses auteurs, nous avons repris et adapté son socle frontend, son interface, ses
-composants, ses contenus pédagogiques, ses données locales, ses recommandations,
-ses traductions et ses ressources PWA. La marque et les textes visibles ont été
-adaptés à TeknoSpace.
+> **TeknoSpace est issu d’un travail préparatoire d’environ un mois autour d’une première application d’orientation scolaire appelée Edupath AI.** Avant le hackathon, notre équipe avait déjà conçu et développé une première version fonctionnelle de cette application, destinée à accompagner les élèves du secondaire en Haïti dans leurs choix académiques et professionnels.
+>
+> Initialement, le concours prévoyait une période de développement limitée à 48 heures. Les organisateurs ayant finalement autorisé la prise en compte des préparatifs réalisés avant le concours, notre équipe a pu s’appuyer sur le travail déjà accompli pour poursuivre et accélérer le développement durant les 48 heures du hackathon.
+>
+> Cette période a été consacrée à faire évoluer la première version : amélioration de l’interface et de l’expérience utilisateur, enrichissement des fonctionnalités, développement des outils d’orientation, adaptation des recommandations, intégration de nouvelles possibilités et transformation progressive de l’identité du projet pour aboutir à TeknoSpace.
+>
+> La première version d’Edupath AI, telle qu’elle existait avant le concours, reste consultable à titre de référence : https://edupath-ai-wine.vercel.app/
+>
+> **Le projet actuel est ainsi le résultat de deux étapes complémentaires : un mois de préparation et de développement en amont, suivi de 48 heures d’amélioration et d’évolution pendant le hackathon, conformément à l’autorisation accordée par les organisateurs.**
+
+---
+
+## Réutilisation du code et inventaire Edupath AI
 
 L’inventaire ci-dessous recense **tous les fichiers suivis par Git dans la base
 Edupath AI au moment de la reprise**. Il décrit le projet source, pas une promesse
