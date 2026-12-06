@@ -795,7 +795,7 @@ export default function FiliereOverview() {
                 <Compass size={14} aria-hidden="true" />
                 {fr.explorer.eyebrow} · {fr.profile.situations.find((s) => s.id === situation)?.label || ''}
               </p>
-              <h1 id="explorer-postsecondaire-heading" className="mt-2 font-title text-2xl sm:text-3xl lg:text-4xl font-bold leading-tight tracking-[-0.02em] text-balance">
+              <h1 id="explorer-postsecondaire-heading" className="mt-2 font-title text-2xl sm:text-3xl lg:text-4xl font-bold leading-tight tracking-[-0.02em] text-balance !text-white">
                 {fr.explorer.title}
               </h1>
               <p className="mt-3 max-w-2xl text-sm sm:text-base leading-relaxed text-white/80">

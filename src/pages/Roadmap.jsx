@@ -143,7 +143,7 @@ function ObjectiveHeader({ preview, onEditObjective, editObjective, setEditObjec
             <button type="button" className="btn btn-ghost !text-on-primary" onClick={() => setEditing(false)}>{fr.roadmap.cancel}</button>
           </div>
         ) : (
-          <h2 className="mt-1 font-title text-xl font-bold sm:text-2xl">{preview.objective}</h2>
+          <h2 className="mt-1 font-title text-xl font-bold sm:text-2xl !text-on-primary">{preview.objective}</h2>
         )}
         <div className="mt-3 flex flex-wrap items-center gap-2">
           <span className="inline-flex items-center gap-1.5 rounded-full bg-on-primary/15 px-3 py-1 text-xs font-semibold">
