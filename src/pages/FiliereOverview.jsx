@@ -21,6 +21,7 @@ import {
   Compass,
   FileText,
   GitCompareArrows,
+  Globe,
   GraduationCap,
   History,
   Info,

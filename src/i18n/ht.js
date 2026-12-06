@@ -485,6 +485,7 @@ export const ht = {
     requiredName: 'Ajoute yon prenon oswa yon ti non.',
     requiredLevel: 'Chwazi nivo ou.',
     requiredInterests: 'Chwazi omwen yon domèn.',
+    requiredGoals: 'Chwazi omwen yon objektif.',
     saved: 'Pwofil anrejistre sou aparèy sa a.',
     stepCounter: 'Etap {current} sou 3',
     guestNote: 'Mòd envite: ou ka kòmanse san kreye kont.',

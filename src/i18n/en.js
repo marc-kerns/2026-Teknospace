@@ -486,6 +486,7 @@ export const en = {
     requiredName: 'Add a first name or username.',
     requiredLevel: 'Choose your level.',
     requiredInterests: 'Choose at least one field.',
+    requiredGoals: 'Choose at least one goal.',
     saved: 'Profile saved on this device.',
     stepCounter: 'Step {current} of 3',
     guestNote: 'Guest mode: you can start without creating an account.',

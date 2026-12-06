@@ -41,13 +41,21 @@ export default function Onboarding() {
   const [situation, setSituation] = useState(profile?.situation || '')
   const [level, setLevel] = useState(profile?.level || '')
   const [interests, setInterests] = useState(profile?.interests || [])
+  const [goals, setGoals] = useState(profile?.goals || [])
   const [error, setError] = useState('')
   const [saving, setSaving] = useState(false)
 
   const total = 3
+  const goalOptions = fr.assessment.questions.goals.options.map((option) => option.label)
   const toggleInterest = (interest) => {
     setInterests((current) =>
       current.includes(interest) ? current.filter((item) => item !== interest) : [...current, interest],
+    )
+    setError('')
+  }
+  const toggleGoal = (goal) => {
+    setGoals((current) =>
+      current.includes(goal) ? current.filter((item) => item !== goal) : [...current, goal],
     )
     setError('')
   }
@@ -68,9 +76,13 @@ export default function Onboarding() {
         setError(fr.onboarding.requiredInterests)
         return
       }
+      if (goals.length === 0) {
+        setError(fr.onboarding.requiredGoals)
+        return
+      }
       setSaving(true)
       try {
-        await completeOnboarding({ firstName: firstName.trim(), situation, level, interests })
+        await completeOnboarding({ firstName: firstName.trim(), situation, level, interests, goals })
         navigate('/tableau-de-bord')
       } catch (apiError) {
         setError(apiError.message || 'Impossible d’enregistrer le profil.')
@@ -259,6 +271,30 @@ export default function Onboarding() {
                         >
                           {active && <Check size={12} className="mr-1 inline" aria-hidden="true" />}
                           {interest}
+                        </button>
+                      )
+                    })}
+                  </div>
+
+                  <p className="mt-6 text-sm font-semibold text-text-soft">{fr.assessment.questions.goals.title}</p>
+                  <p className="mt-1 text-xs text-muted sm:text-sm">{fr.assessment.questions.goals.hint}</p>
+                  <div className="mt-3 flex flex-wrap gap-[8px]" role="group" aria-label={fr.assessment.questions.goals.title}>
+                    {goalOptions.map((goal) => {
+                      const active = goals.includes(goal)
+                      return (
+                        <button
+                          key={goal}
+                          type="button"
+                          onClick={() => toggleGoal(goal)}
+                          aria-pressed={active}
+                          className={`min-h-[42px] rounded-pill border px-[14px] py-[8px] text-sm font-semibold transition-all ${
+                            active
+                              ? 'border-primary bg-primary text-on-primary shadow-soft'
+                              : 'border-line bg-surface text-text-soft hover:border-primary-muted hover:bg-primary-soft'
+                          }`}
+                        >
+                          {active && <Check size={12} className="mr-1 inline" aria-hidden="true" />}
+                          {goal}
                         </button>
                       )
                     })}

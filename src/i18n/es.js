@@ -485,6 +485,7 @@ export const es = {
     requiredName: 'Añade un nombre o apodo.',
     requiredLevel: 'Elige tu nivel.',
     requiredInterests: 'Elige al menos un área.',
+    requiredGoals: 'Elige al menos un objetivo.',
     saved: 'Perfil guardado en este dispositivo.',
     stepCounter: 'Paso {current} de 3',
     guestNote: 'Modo invitado: puedes empezar sin crear una cuenta.',

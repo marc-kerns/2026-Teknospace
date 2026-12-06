@@ -595,6 +595,7 @@ const frBase = {
     requiredName: 'Ajoute un prénom ou un pseudo.',
     requiredLevel: 'Choisis ton niveau.',
     requiredInterests: 'Choisis au moins un domaine.',
+    requiredGoals: 'Choisis au moins un objectif.',
     saved: 'Profil enregistré sur cet appareil.',
     stepCounter: 'Étape {current} sur 3',
     guestNote: 'Mode invité : tu peux commencer sans créer de compte.',
