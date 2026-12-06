@@ -85,6 +85,21 @@ function Reveal({ children, delay = 0, className = '' }) {
   )
 }
 
+/* Rend un titre avec « AI » en jaune (couleur d'accent de la marque), sans
+   modifier le reste du texte ni la disposition. */
+function HighlightAI({ text }) {
+  const value = String(text || '')
+  const idx = value.lastIndexOf('AI')
+  if (idx < 0) return value
+  return (
+    <>
+      {value.slice(0, idx)}
+      <span className="text-accent">AI</span>
+      {value.slice(idx + 2)}
+    </>
+  )
+}
+
 function TeamAvatar({ member }) {
   const safePhoto = safeHttpUrl(member.photoUrl, { allowRelative: true })
   if (safePhoto) {
@@ -387,7 +402,7 @@ export default function Home() {
           <Reveal className="mx-auto max-w-2xl text-center">
             <p className="eyebrow">{copy.team.eyebrow}</p>
             <h2 className="mt-4 font-title text-2xl md:text-3xl lg:text-4xl font-bold leading-[1.12] tracking-[-0.03em] text-text">
-              {copy.team.title}
+              <HighlightAI text={copy.team.title} />
             </h2>
           </Reveal>
           <div className="mt-12 grid gap-10 sm:grid-cols-3 sm:gap-8">

@@ -1,21 +1,22 @@
 /* ==========================================================================
-   roadmapBuilder.ts — Moteur déterministe de parcours d'études (Roadmap).
+   roadmapBuilder.ts — Moteur de planification académique (Roadmap).
    --------------------------------------------------------------------------
-   À partir du profil, d'une carrière visée et des données éditoriales
-   (domaines, établissements EduMaps), construit une PRÉVISUALISATION de
-   parcours académique cohérente, explicable et fiable.
+   Construit un parcours d'études PERSONNALISÉ et DÉTAILLÉ à partir du profil
+   (situation, intérêts, objectifs, localisation), de la carrière visée et de
+   la base de connaissances éditoriale par domaine (pathways.js).
 
    Règles de fiabilité :
-   • Aucun diplôme, programme, établissement, durée ni débouché n'est inventé.
-   • Un parcours est toujours présenté comme un « parcours général possible »,
-     sauf lorsqu'une formation est réellement identifiée dans EduMaps (source:
-     « verified ») — dans ce cas l'établissement est cité tel quel.
-   • Les durées restent volontairement vagues (« plusieurs années », « cycle »).
+   • Aucun diplôme, programme, établissement ni durée officielle n'est inventé.
+   • Les étapes proviennent de la base éditoriale (niveaux, durées INDICATIVES).
+   • Les établissements proviennent d'EduMaps (base locale réelle).
+   • Les perspectives internationales décrivent des voies générales connues,
+     marquées « à vérifier » auprès des sources officielles.
    Déterministe : mêmes entrées → mêmes sorties (testable).
    ========================================================================== */
 
 import { buildOrientation, DOMAIN_SEARCH_QUERIES, type DomainLike } from './orientation.ts'
 import { normalizeText, type MatchableEstablishment } from './establishmentMatching.ts'
+import { pathwayForDomain, type InternationalOption } from '../data/pathways.ts'
 
 export interface RoadmapBuilderProfile {
   situation?: string
@@ -41,10 +42,14 @@ export type RoadmapSource = 'general' | 'verified'
 export interface RoadmapStep {
   id: string
   title: string
-  description: string
+  level: string
+  duration: string
   kind: RoadmapStepKind
+  description: string
   skills: string[]
   milestones: string[]
+  prerequisites: string[]
+  outcome: string
   reason: string
   status: RoadmapStepStatus
   source: RoadmapSource
@@ -64,15 +69,19 @@ export interface RoadmapProposal {
   objective: string
   careerId: string | null
   situation: string
+  domainId: string | null
   domainIds: string[]
+  targetLevel: string
+  totalDuration: string
   steps: RoadmapStep[]
   establishments: RoadmapEstablishment[]
+  international: InternationalOption[]
   resourcesQuery: string
   disclaimer: string
   generatedAt: string
 }
 
-/* --- Libellés (français) par situation — utilisés pour le point de départ. --- */
+/* --- Libellés (français) par situation --- */
 export const SITUATION_LABELS: Record<string, string> = {
   ns3: 'NS3 (Nouveau Secondaire 3)',
   ns4: 'NS4 (Nouveau Secondaire 4)',
@@ -82,32 +91,29 @@ export const SITUATION_LABELS: Record<string, string> = {
   apprentissage: 'En apprentissage / perfectionnement',
 }
 
-/* --- Champs d'étude (mots-clés) rattachés à chaque domaine pour la recherche d'établissements. --- */
-const DOMAIN_FIELD_LABELS: Record<string, string> = {
-  sante: 'la santé',
-  informatique: 'l’informatique',
-  gestion: 'la gestion',
-  langues: 'les langues',
-  agriculture: 'l’agriculture et l’environnement',
-  genie: 'le génie et les métiers techniques',
-  social: 'l’enseignement et les sciences sociales',
-  arts: 'les arts et la création',
-}
-
-function slugify(value: string): string {
-  return String(value || '')
-    .normalize('NFD')
-    .replace(/[\u0300-\u036f]/g, '')
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, '-')
-    .replace(/^-+|-+$/g, '')
+/* --- Nombre d'étapes déjà accomplies selon la situation --- */
+export function completedStageCount(situation: string, totalStages: number): number {
+  switch (situation) {
+    case 'ns3':
+    case 'ns4':
+      return 0
+    case 'fini_secondaire':
+      return 1 // le secondaire est terminé
+    case 'universite':
+      return 2 // secondaire + admission/entrée déjà faits
+    case 'diplome':
+      return Math.max(0, totalStages - 2) // il ne reste que spécialisation + carrière
+    case 'apprentissage':
+    default:
+      return 0
+  }
 }
 
 /* --- Correspondance des établissements EduMaps au domaine visé (aucune invention). --- */
 export function matchEstablishmentsForDomain(
   establishments: MatchableEstablishment[],
   domain: DomainLike | null | undefined,
-  limit = 3,
+  limit = 4,
 ): RoadmapEstablishment[] {
   if (!domain) return []
   const keywords = (domain.keywords || []).map(normalizeText)
@@ -132,258 +138,7 @@ export function matchEstablishmentsForDomain(
   return matches
 }
 
-/* --- Étapes de base selon la situation académique. --- */
-function buildBaseSteps(situation: string, domainLabel: string, careerTitle: string | null): Omit<RoadmapStep, 'id' | 'status'>[] {
-  const target = careerTitle || `le domaine ${domainLabel}`
-  const base: Omit<RoadmapStep, 'id' | 'status'>[] = []
-
-  if (situation === 'ns3' || situation === 'ns4') {
-    base.push(
-      {
-        title: 'Terminer le secondaire',
-        description: 'Consolider les matières du tronc commun et réussir les évaluations du Nouveau Secondaire (NS3 → NS4).',
-        kind: 'etudes',
-        skills: ['Disciplines du tronc commun', 'Méthode de travail', 'Français et mathématiques'],
-        milestones: ['Valider le passage en NS4', 'Valider le passage en classe de bac'],
-        reason: 'Le baccalauréat est le prérequis général pour entrer dans l’enseignement supérieur en Haïti.',
-        source: 'general',
-      },
-      {
-        title: 'Réussir le baccalauréat',
-        description: 'Se préparer aux épreuves du bac et viser une moyenne solide dans les matières dominantes liées à ton objectif.',
-        kind: 'diplome',
-        skills: ['Matières de spécialité', 'Rédaction', 'Gestion du temps'],
-        milestones: ['Obtenir le baccalauréat'],
-        reason: 'Le bac ouvre l’accès aux concours et aux inscriptions universitaires.',
-        source: 'general',
-      },
-      {
-        title: `Entrer dans l’enseignement supérieur (${domainLabel})`,
-        description: 'Identifier les établissements qui proposent une formation cohérente avec ton objectif, et préparer les démarches d’inscription.',
-        kind: 'formation',
-        skills: ['Recherche d’information', 'Préparation d’un dossier'],
-        milestones: ['Repérer 2 à 3 établissements pertinents', 'Préparer les pièces du dossier'],
-        reason: 'Le choix de l’établissement conditionne la suite du parcours.',
-        source: 'verified',
-      },
-      {
-        title: `Se spécialiser en ${domainLabel}`,
-        description: 'Suivre un cycle de formation supérieure (licence ou équivalent) dans le domaine visé.',
-        kind: 'formation',
-        skills: ['Savoirs disciplinaires', 'Travail en équipe'],
-        milestones: ['Valider les premières années du cycle'],
-        reason: 'La spécialisation construit les compétences du métier visé.',
-        source: 'general',
-      },
-      {
-        title: `Débuter la carrière : ${target}`,
-        description: 'Consolider l’expérience pratique (stages, projets, premier emploi) et poursuivre la formation continue.',
-        kind: 'objectif',
-        skills: ['Compétences métier', 'Réseau professionnel'],
-        milestones: ['Première expérience professionnelle'],
-        reason: 'L’expérience pratique transforme la formation en métier.',
-        source: 'general',
-      },
-    )
-  } else if (situation === 'fini_secondaire') {
-    base.push(
-      {
-        title: `Choisir une voie en ${domainLabel}`,
-        description: 'Comparer universités, écoles techniques et écoles de langues, et vérifier les conditions d’admission.',
-        kind: 'formation',
-        skills: ['Recherche d’information', 'Comparaison'],
-        milestones: ['Établir une liste de 2 à 3 options'],
-        reason: 'Une entrée réussie dépend d’un choix éclairé.',
-        source: 'verified',
-      },
-      {
-        title: `Intégrer une formation en ${domainLabel}`,
-        description: 'Passer le concours ou finaliser l’inscription dans l’établissement choisi.',
-        kind: 'formation',
-        skills: ['Préparation au concours', 'Organisation'],
-        milestones: ['Réussir le concours ou l’inscription'],
-        reason: 'L’admission concrétise le début du parcours supérieur.',
-        source: 'general',
-      },
-      {
-        title: `Suivre le cycle de formation (${domainLabel})`,
-        description: 'Valider les enseignements et développer les compétences du domaine.',
-        kind: 'etudes',
-        skills: ['Savoirs disciplinaires', 'Projets'],
-        milestones: ['Valider chaque année du cycle'],
-        reason: 'La progression régulière sécurise le parcours.',
-        source: 'general',
-      },
-      {
-        title: 'Acquérir une expérience pratique',
-        description: 'Réaliser des stages, des projets ou un premier emploi en lien avec le domaine.',
-        kind: 'competences',
-        skills: ['Savoir-faire', 'Communication'],
-        milestones: ['Première expérience significative'],
-        reason: 'L’expérience complète la formation théorique.',
-        source: 'general',
-      },
-      {
-        title: `Débuter la carrière : ${target}`,
-        description: 'Entrer dans le métier visé et poursuivre la formation continue.',
-        kind: 'objectif',
-        skills: ['Compétences métier', 'Réseau professionnel'],
-        milestones: ['Premier poste dans le domaine'],
-        reason: 'C’est l’aboutissement du parcours visé.',
-        source: 'general',
-      },
-    )
-  } else if (situation === 'universite') {
-    base.push(
-      {
-        title: 'Terminer le cycle en cours',
-        description: 'Valider les enseignements en cours et consolider les acquis.',
-        kind: 'etudes',
-        skills: ['Savoirs disciplinaires', 'Méthode'],
-        milestones: ['Valider le cycle en cours'],
-        reason: 'Le diplôme en cours est la base du parcours.',
-        source: 'general',
-      },
-      {
-        title: `Se spécialiser en ${domainLabel}`,
-        description: 'Choisir une spécialisation ou des options cohérentes avec l’objectif professionnel.',
-        kind: 'formation',
-        skills: ['Spécialisation', 'Projets'],
-        milestones: ['Valider la spécialisation'],
-        reason: 'La spécialisation affine le profil vers le métier visé.',
-        source: 'general',
-      },
-      {
-        title: 'Développer des compétences complémentaires',
-        description: 'Ajouter des compétences utiles (langue, outil numérique, certification).',
-        kind: 'competences',
-        skills: ['Langue', 'Outils numériques'],
-        milestones: ['Obtenir une certification ou un perfectionnement'],
-        reason: 'Les compétences complémentaires renforcent l’employabilité.',
-        source: 'general',
-      },
-      {
-        title: 'Acquérir une expérience pratique',
-        description: 'Stages, projets ou emploi en lien avec le domaine.',
-        kind: 'competences',
-        skills: ['Savoir-faire', 'Réseau'],
-        milestones: ['Première expérience significative'],
-        reason: 'L’expérience facilite l’entrée dans le métier.',
-        source: 'general',
-      },
-      {
-        title: `Débuter la carrière : ${target}`,
-        description: 'Entrer dans le métier visé.',
-        kind: 'objectif',
-        skills: ['Compétences métier'],
-        milestones: ['Premier poste'],
-        reason: 'Aboutissement du parcours.',
-        source: 'general',
-      },
-    )
-  } else if (situation === 'diplome') {
-    base.push(
-      {
-        title: 'Faire le point sur ton parcours',
-        description: 'Clarifier l’objectif professionnel et les compétences déjà acquises.',
-        kind: 'etape',
-        skills: ['Bilan de compétences'],
-        milestones: ['Objectif professionnel clarifié'],
-        reason: 'Un point de départ clair oriente la suite.',
-        source: 'general',
-      },
-      {
-        title: `Se perfectionner en ${domainLabel}`,
-        description: 'Suivre une spécialisation, un master ou une formation complémentaire.',
-        kind: 'formation',
-        skills: ['Spécialisation', 'Actualisation des savoirs'],
-        milestones: ['Valider le perfectionnement'],
-        reason: 'Le perfectionnement actualise et approfondit les compétences.',
-        source: 'general',
-      },
-      {
-        title: 'Obtenir une certification professionnelle',
-        description: 'Valider une certification reconnue dans le domaine.',
-        kind: 'diplome',
-        skills: ['Compétences certifiées'],
-        milestones: ['Obtenir la certification'],
-        reason: 'La certification atteste le niveau professionnel.',
-        source: 'general',
-      },
-      {
-        title: 'Construire ton expérience professionnelle',
-        description: 'Accumuler expérience et références dans le métier visé.',
-        kind: 'competences',
-        skills: ['Savoir-faire', 'Réseau'],
-        milestones: ['Expériences référençables'],
-        reason: 'L’expérience est déterminante pour évoluer.',
-        source: 'general',
-      },
-      {
-        title: `Évoluer vers : ${target}`,
-        description: 'Progresser dans le métier ou vers des responsabilités.',
-        kind: 'objectif',
-        skills: ['Leadership', 'Expertise'],
-        milestones: ['Poste visé atteint'],
-        reason: 'Aboutissement du parcours.',
-        source: 'general',
-      },
-    )
-  } else {
-    // apprentissage (et situations inconnues) → parcours orienté apprentissage.
-    base.push(
-      {
-        title: 'Clarifier ton objectif d’apprentissage',
-        description: 'Définir précisément ce que tu veux apprendre ou perfectionner.',
-        kind: 'etape',
-        skills: ['Définition d’objectif'],
-        milestones: ['Objectif d’apprentissage défini'],
-        reason: 'Un objectif clair rend la formation efficace.',
-        source: 'general',
-      },
-      {
-        title: `Trouver une formation en ${domainLabel}`,
-        description: 'Repérer une formation courte, un cours ou une ressource adaptée.',
-        kind: 'formation',
-        skills: ['Recherche', 'Autonomie'],
-        milestones: ['Formation identifiée'],
-        reason: 'La bonne ressource accélère la montée en compétence.',
-        source: 'verified',
-      },
-      {
-        title: 'Pratiquer régulièrement',
-        description: 'Mettre en pratique par des exercices, projets ou mises en situation.',
-        kind: 'competences',
-        skills: ['Pratique', 'Projets'],
-        milestones: ['Projet ou réalisation concrète'],
-        reason: 'La pratique ancre les apprentissages.',
-        source: 'general',
-      },
-      {
-        title: 'Valider tes acquis',
-        description: 'Obtenir une attestation, une certification ou un retour sur ton travail.',
-        kind: 'diplome',
-        skills: ['Compétences validées'],
-        milestones: ['Attestation ou certification'],
-        reason: 'La validation atteste le niveau atteint.',
-        source: 'general',
-      },
-      {
-        title: `Appliquer vers : ${target}`,
-        description: 'Utiliser les compétences acquises dans un projet ou une activité.',
-        kind: 'objectif',
-        skills: ['Compétences appliquées'],
-        milestones: ['Application concrète'],
-        reason: 'Aboutissement du parcours.',
-        source: 'general',
-      },
-    )
-  }
-
-  return base
-}
-
-/* --- Construction de la prévisualisation de parcours. --- */
+/* --- Construction d'un parcours détaillé à partir du profil + carrière + domaine. --- */
 export function buildStudyPath(
   profile: RoadmapBuilderProfile | null | undefined,
   career: RoadmapBuilderCareer | null | undefined,
@@ -398,33 +153,82 @@ export function buildStudyPath(
   const domain = career?.domainId
     ? domains.find((d) => d.id === career.domainId) || mainDomain
     : mainDomain
-  const domainLabel = domain ? DOMAIN_FIELD_LABELS[domain.id] || domain.label : 'ton domaine'
+  const domainId = domain?.id || null
   const careerTitle = career?.title || null
 
-  const baseSteps = buildBaseSteps(situation, domainLabel, careerTitle)
-  const steps: RoadmapStep[] = baseSteps.map((s, idx) => ({
-    ...s,
-    id: `${situation}-${idx + 1}`,
-    status: idx === 0 ? 'in_progress' : 'todo',
-    // Les compétences spécifiques de la carrière enrichissent l'étape d'objectif.
-    skills: idx === baseSteps.length - 1 && career?.skills?.length ? career.skills.slice(0, 4) : s.skills,
-  }))
+  const pathway = domainId ? pathwayForDomain(domainId) : null
 
-  const matchedEstablishments = matchEstablishmentsForDomain(establishments, domain, 3)
+  // Étapes détaillées depuis la base de connaissances, ou repli générique.
+  const rawStages = pathway
+    ? pathway.stages
+    : fallbackStages(careerTitle)
 
-  const resourcesQuery = domain ? DOMAIN_SEARCH_QUERIES[domain.id] || `ressources gratuites pour apprendre ${domainLabel}` : 'ressources gratuites pour apprendre'
+  const completed = completedStageCount(situation, rawStages.length)
+  const steps: RoadmapStep[] = rawStages.map((stage, idx) => {
+    const status: RoadmapStepStatus = idx < completed ? 'done' : idx === completed ? 'in_progress' : 'todo'
+    const isFinal = idx === rawStages.length - 1
+    return {
+      id: `${domainId || 'domaine'}-${idx + 1}`,
+      title: stage.title,
+      level: stage.level,
+      duration: stage.duration,
+      kind: stage.kind,
+      description: `Aboutit à : ${stage.outcome}`,
+      skills: isFinal && career?.skills?.length ? career.skills.slice(0, 4) : [],
+      milestones: stage.nextActions,
+      prerequisites: stage.prerequisites,
+      outcome: stage.outcome,
+      reason: stage.prerequisites.length > 0
+        ? `Conditions : ${stage.prerequisites.join(' ; ')}.`
+        : `Étape du parcours vers : ${careerTitle || stage.outcome}.`,
+      status,
+      source: stage.kind === 'formation' && establishments.length > 0 ? 'verified' : 'general',
+    }
+  })
+
+  const matchedEstablishments = matchEstablishmentsForDomain(establishments, domain, 4)
+  const international = pathway?.international || []
+  const targetLevel = steps.length > 0 ? steps[steps.length - 1].outcome : 'Objectif visé'
+
+  const resourcesQuery = domain
+    ? DOMAIN_SEARCH_QUERIES[domain.id] || `ressources pour apprendre ${domain.label}`
+    : 'ressources gratuites pour apprendre'
 
   return {
     status: 'proposed',
-    objective: careerTitle || `Construire un parcours en ${domainLabel}`,
+    objective: careerTitle || `Construire un parcours en ${pathway?.label || 'ton domaine'}`,
     careerId: career?.id || null,
     situation,
+    domainId,
     domainIds: orientation.domainIds,
+    targetLevel,
+    totalDuration: 'Plusieurs années (indicatif — voir les étapes)',
     steps,
     establishments: matchedEstablishments,
+    international,
     resourcesQuery,
     disclaimer:
-      'Ce parcours est une prévisualisation générale, construite à partir de ton profil et des données éditoriales. Les formations et établissements cités proviennent d’EduMaps ; vérifie toujours les conditions réelles (frais, dates, reconnaissance) auprès des établissements.',
+      'Ce parcours est une proposition construite à partir de ton profil et de données éditoriales. Les durées sont indicatives et varient selon les systèmes éducatifs. Les établissements cités proviennent d’EduMaps ou d’une recherche Web ; vérifie toujours les conditions réelles (frais, dates, reconnaissance) auprès des sources officielles.',
     generatedAt: new Date().toISOString(),
   }
+}
+
+/* --- Repli générique si aucun parcours éditorial n'existe pour le domaine. --- */
+function fallbackStages(careerTitle: string | null): Array<{
+  title: string
+  level: string
+  duration: string
+  kind: RoadmapStepKind
+  nextActions: string[]
+  prerequisites: string[]
+  outcome: string
+}> {
+  const target = careerTitle || 'ton objectif'
+  return [
+    { title: 'Terminer les études secondaires', level: 'Études secondaires', duration: 'NS3 → NS4 → bac', kind: 'etudes', nextActions: ['Réussir le bac'], prerequisites: [], outcome: 'Baccalauréat' },
+    { title: 'Entrer dans l’enseignement supérieur', level: 'Admission universitaire', duration: 'Variable', kind: 'formation', nextActions: ['Choisir un établissement', 'Préparer le dossier'], prerequisites: ['Baccalauréat'], outcome: 'Admission' },
+    { title: 'Suivre la formation supérieure', level: 'Formation universitaire', duration: 'Variable (indicatif)', kind: 'formation', nextActions: ['Valider les cycles'], prerequisites: [], outcome: 'Diplôme de la formation' },
+    { title: 'Se spécialiser ou acquérir de l’expérience', level: 'Formation avancée', duration: 'Variable', kind: 'formation', nextActions: ['Choisir une spécialité', 'Stages'], prerequisites: [], outcome: 'Spécialisation' },
+    { title: `Atteindre l’objectif : ${target}`, level: 'Objectif visé', duration: 'Selon le projet', kind: 'objectif', nextActions: ['Postuler', 'Formation continue'], prerequisites: [], outcome: target },
+  ]
 }

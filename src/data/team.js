@@ -28,10 +28,11 @@ export const TEAM_MEMBERS = [
   },
   {
     id: 'aristhene-sainvilus-vladimir-antoine',
-    name: 'ARISTHENE SAINVILUS Vladimir Antoine',
-    role: 'Développeur Backend',
+    name: 'ARISTHENE SAINVILUS Vladimir A.',
+    role: 'Développeur Backend et IA',
     github: 'https://github.com/Christian667z',
     linkedin: '',
-    photoUrl: '',
+    photoUrl: '/images/team-antoine.jpg',
+    objectPosition: '50% 10%',
   },
 ]

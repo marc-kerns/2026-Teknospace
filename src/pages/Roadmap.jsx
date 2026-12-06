@@ -14,6 +14,7 @@ import {
   BookOpen,
   Check,
   Flag,
+  Globe,
   GraduationCap,
   MapPin,
   MessageCircle,
@@ -26,6 +27,7 @@ import {
 } from 'lucide-react'
 import Badge from '../components/Badge'
 import SectionNav from '../components/SectionNav'
+import AdvanceResources from '../components/AdvanceResources'
 import { useApp } from '../context/AppContext'
 import { fr } from '../i18n/fr'
 import { buildStudyPath } from '../lib/roadmapBuilder.ts'
@@ -67,7 +69,7 @@ function TimelineStep({ step, index, isLast, interactive, onCycle }) {
 
   const node = (
     <span className={`relative z-10 flex h-7 w-7 shrink-0 items-center justify-center rounded-full border transition-all ${meta.dot}`}>
-      {status === 'done' ? <Check size={14} aria-hidden="true" /> : status === 'in_progress' ? <span className="h-2 w-2 rounded-full bg-[var(--color-on-accent)]" /> : null}
+      {status === 'done' ? <Check size={14} aria-hidden="true" /> : status === 'in_progress' ? <span className="h-2 w-2 rounded-full bg-[var(--color-on-accent)]" /> : <span className="text-[11px] font-bold">{index + 1}</span>}
     </span>
   )
 
@@ -96,7 +98,37 @@ function TimelineStep({ step, index, isLast, interactive, onCycle }) {
           )}
         </div>
         <h3 className="mt-2 font-title text-base font-semibold text-text">{step.title}</h3>
+
+        {(step.level || step.duration) && (
+          <div className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted">
+            {step.level && (
+              <span className="inline-flex items-center gap-1">
+                <GraduationCap size={12} aria-hidden="true" /> <span className="font-semibold text-text-soft">{fr.roadmap.level} :</span> {step.level}
+              </span>
+            )}
+            {step.duration && (
+              <span className="inline-flex items-center gap-1">
+                <Flag size={12} aria-hidden="true" /> <span className="font-semibold text-text-soft">{fr.roadmap.duration} :</span> {step.duration}
+              </span>
+            )}
+          </div>
+        )}
+
         {step.description && <p className="mt-1 text-sm leading-relaxed text-text-soft">{step.description}</p>}
+
+        {step.prerequisites?.length > 0 && (
+          <div className="mt-3 rounded-xl bg-surface-2 p-2.5">
+            <p className="text-xs font-semibold uppercase tracking-wide text-muted">{fr.roadmap.prerequisites}</p>
+            <ul className="mt-1 space-y-0.5">
+              {step.prerequisites.map((p) => (
+                <li key={p} className="flex items-start gap-2 text-xs text-text-soft">
+                  <Check size={12} className="mt-0.5 shrink-0 text-primary" aria-hidden="true" />
+                  {p}
+                </li>
+              ))}
+            </ul>
+          </div>
+        )}
 
         {step.skills?.length > 0 && (
           <div className="mt-3 flex flex-wrap gap-1.5">
@@ -149,6 +181,16 @@ function ObjectiveHeader({ preview, onEditObjective, editObjective, setEditObjec
           <span className="inline-flex items-center gap-1.5 rounded-full bg-on-primary/15 px-3 py-1 text-xs font-semibold">
             <Target size={12} aria-hidden="true" /> {situationLabel}
           </span>
+          {preview.targetLevel && (
+            <span className="inline-flex items-center gap-1.5 rounded-full bg-on-primary/15 px-3 py-1 text-xs font-semibold">
+              <Award size={12} aria-hidden="true" /> {fr.roadmap.targetLevel} : {preview.targetLevel}
+            </span>
+          )}
+          {preview.totalDuration && (
+            <span className="inline-flex items-center gap-1.5 rounded-full bg-on-primary/15 px-3 py-1 text-xs font-semibold">
+              <Flag size={12} aria-hidden="true" /> {preview.totalDuration}
+            </span>
+          )}
           <button type="button" className="inline-flex items-center gap-1 rounded-full bg-on-primary/15 px-3 py-1 text-xs font-semibold hover:bg-on-primary/25" onClick={() => { setEditObjective(preview.objective); setEditing(true) }}>
             {fr.roadmap.editObjective}
           </button>
@@ -284,6 +326,7 @@ export default function Roadmap() {
               { id: 'roadmap-objective', label: fr.roadmap.anchors.objective },
               { id: 'roadmap-steps', label: fr.roadmap.anchors.steps },
               ...(preview.establishments?.length > 0 ? [{ id: 'roadmap-establishments', label: fr.roadmap.anchors.establishments }] : []),
+              ...(preview.international?.length > 0 ? [{ id: 'roadmap-international', label: fr.roadmap.international.eyebrow }] : []),
               { id: 'roadmap-resources', label: fr.roadmap.anchors.resources },
             ]}
           />
@@ -314,15 +357,54 @@ export default function Roadmap() {
               </div>
               <ul className="mt-3 grid gap-2 sm:grid-cols-2">
                 {preview.establishments.map((est) => (
-                  <li key={est.id} className="rounded-xl border border-line bg-surface-2 p-3">
-                    <p className="font-title text-sm font-semibold text-text">{est.name}</p>
-                    <p className="mt-0.5 text-xs text-muted">{est.commune} · {est.category}</p>
-                    {est.matchedPrograms?.length > 0 && (
-                      <p className="mt-1.5 text-xs text-text-soft">{est.matchedPrograms.join(' · ')}</p>
-                    )}
+                  <li key={est.id}>
+                    <Link to={`/edumaps?school=${encodeURIComponent(est.id)}`} className="flex h-full flex-col rounded-xl border border-line bg-surface-2 p-3 transition-colors hover:border-primary-muted hover:bg-primary-soft">
+                      <p className="font-title text-sm font-semibold text-text">{est.name}</p>
+                      <p className="mt-0.5 text-xs text-muted">{est.commune} · {est.category}</p>
+                      {est.matchedPrograms?.length > 0 && (
+                        <p className="mt-1.5 text-xs text-text-soft">{est.matchedPrograms.join(' · ')}</p>
+                      )}
+                      <span className="mt-auto flex items-center gap-1 pt-1.5 text-xs font-semibold text-primary">
+                        <MapPin size={11} aria-hidden="true" /> {fr.roadmap.preview.establishments}
+                      </span>
+                    </Link>
                   </li>
                 ))}
               </ul>
+            </section>
+          )}
+
+          {/* Perspectives internationales */}
+          {preview.international?.length > 0 && (
+            <section id="roadmap-international" className="section-anchor card p-5 md:p-6" aria-label={fr.roadmap.international.title}>
+              <div className="flex items-center gap-2">
+                <Globe size={17} className="text-accent-strong" aria-hidden="true" />
+                <div>
+                  <p className="eyebrow !text-accent-strong">{fr.roadmap.international.eyebrow}</p>
+                  <h3 className="font-title text-base font-semibold text-text">{fr.roadmap.international.title}</h3>
+                </div>
+              </div>
+              <p className="mt-2 text-sm text-muted">{fr.roadmap.international.copy}</p>
+
+              <div className="mt-4 grid gap-3 lg:grid-cols-2">
+                {preview.international.map((opt) => (
+                  <div key={opt.country} className="rounded-xl border border-line bg-surface-2 p-4">
+                    <p className="font-title text-base font-semibold text-text">{opt.country}</p>
+                    <dl className="mt-2 space-y-1.5 text-sm">
+                      {opt.access && <div><dt className="inline font-semibold text-text-soft">{fr.roadmap.international.access} : </dt><dd className="inline text-muted">{opt.access}</dd></div>}
+                      {opt.institutions && <div><dt className="inline font-semibold text-text-soft">{fr.roadmap.international.institutions} : </dt><dd className="inline text-muted">{opt.institutions}</dd></div>}
+                      {opt.admission && <div><dt className="inline font-semibold text-text-soft">{fr.roadmap.international.admission} : </dt><dd className="inline text-muted">{opt.admission}</dd></div>}
+                      {opt.language && <div><dt className="inline font-semibold text-text-soft">{fr.roadmap.international.language} : </dt><dd className="inline text-muted">{opt.language}</dd></div>}
+                      {opt.recognition && <div><dt className="inline font-semibold text-text-soft">{fr.roadmap.international.recognition} : </dt><dd className="inline text-muted">{opt.recognition}</dd></div>}
+                      {opt.duration && <div><dt className="inline font-semibold text-text-soft">{fr.roadmap.international.duration} : </dt><dd className="inline text-muted">{opt.duration}</dd></div>}
+                      {opt.funding && <div><dt className="inline font-semibold text-text-soft">{fr.roadmap.international.funding} : </dt><dd className="inline text-muted">{opt.funding}</dd></div>}
+                      {opt.officialSteps && <div><dt className="inline font-semibold text-text-soft">{fr.roadmap.international.officialSteps} : </dt><dd className="inline text-muted">{opt.officialSteps}</dd></div>}
+                    </dl>
+                    {opt.note && <p className="mt-2 rounded-lg bg-warning-soft px-2.5 py-1.5 text-xs text-warning"><span className="font-semibold">{fr.roadmap.international.note} : </span>{opt.note}</p>}
+                  </div>
+                ))}
+              </div>
+              <p className="mt-3 text-xs leading-relaxed text-muted">{fr.roadmap.international.disclaimer}</p>
             </section>
           )}
 
@@ -341,6 +423,12 @@ export default function Roadmap() {
               </Link>
             </div>
           </section>
+
+          {/* Recherche Web réelle (formations & établissements) */}
+          <AdvanceResources
+            profile={profile}
+            searchQuery={`formations ${preview.objective} Haïti universités établissements conditions admission`}
+          />
 
           {/* Actions de prévisualisation */}
           {isPreview ? (
