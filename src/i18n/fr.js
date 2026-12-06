@@ -252,6 +252,20 @@ const frBase = {
     ctaChat: 'Demander conseil',
     disclaimer:
       'Les informations d’EduMaps sont documentaires et vérifiées quand c’est possible. Les frais et conditions doivent être confirmés auprès de l’établissement.',
+    welcome: {
+      eyebrow: 'Bienvenue sur Explorer',
+      title: 'Complète ton profil pour découvrir ton parcours',
+      copy:
+        'Pour te proposer des recommandations vraiment adaptées, EDUPATH a besoin de quelques informations sur toi. Complète ton profil et reviens : Explorer s’adaptera automatiquement.',
+      missingLabel: 'Il te manque :',
+      missingSituation: 'ta situation académique',
+      missingLevel: 'ton niveau',
+      missingInterests: 'tes centres d’intérêt',
+      missingGoals: 'tes objectifs',
+      cta: 'Compléter mon profil',
+      ctaSecondary: 'Recommencer l’onboarding',
+      imageAlt: 'Illustration de l’écosystème EDUPATH : orientation, formations, établissements et feuille de route',
+    },
   },
   home: {
     audiences: {
@@ -376,40 +390,13 @@ const frBase = {
     },
     landing: {
       hero: {
-        eyebrow: 'Ayiti AI 2026 · Orientation scolaire en Haïti',
-        title: 'Ton orientation ne doit pas attendre.',
-        copy: 'Choisis ta série au Nouveau Secondaire, localise les établissements sur EduMaps et compare les formations en Haïti — avec des données sourcées, même sans connexion stable.',
-        start: 'Commencer gratuitement',
-        explore: 'Explorer les filières',
-        map: 'Carte EduMaps',
-        promises: ['100 % gratuit', 'Fonctionne hors ligne', 'Sources MENFP vérifiées'],
-        preview: {
-          tabs: ['Séries NS', 'EduMaps', 'Hors ligne'],
-          label: 'Aperçu 2026',
-          seriesTitle: 'Séries du Nouveau Secondaire',
-          seriesCount: 'MENFP · 4 générales',
-          seriesCopy: 'Explore les matières dominantes et débouchés avant de choisir ta voie.',
-          series: [
-            { title: 'Sciences de la Vie et de la Terre', focus: 'Santé, biologie, environnement' },
-            { title: 'Sciences Mathématiques et Physiques', focus: 'Ingénierie, informatique, architecture' },
-            { title: 'Sciences Économiques et Sociales', focus: 'Gestion, droit, économie' },
-          ],
-          reassurance: 'Pas un verdict — des repères concrets.',
-          compare: 'Comparer →',
-          mapAlt: 'Campus universitaire en Haïti sur EduMaps',
-          mapEyebrow: 'Carte interactive 2D / 3D',
-          mapTitle: 'EduMaps Haïti',
-          mapStats: ['Établissements', 'Départements', 'Itinéraires'],
-          mapCta: 'Explorer la carte d’Haïti',
-          offlineTitle: 'Pensé pour le terrain haïtien',
-          offlineCopy: 'Coupure de courant ou réseau faible : tes données d’orientation restent disponibles.',
-          offlineItems: [
-            { title: 'Fiches & quiz disponibles sans Internet', sub: 'Stockage local sécurisé + synchronisation auto' },
-            { title: '4 langues actives à tout moment', sub: 'Français, Créole haïtien, Anglais, Espagnol' },
-            { title: 'Catalogue daté et sourcé', sub: 'Bourses, formations techniques et universités' },
-          ],
-          resourcesCta: 'Parcourir les ressources',
-        },
+        eyebrow: 'Ayiti AI 2026 · Orientation & apprentissage en Haïti',
+        title: 'Ton avenir mérite plus qu’un choix au hasard.',
+        copy: 'Découvre tes possibilités, explore les formations et construis ton parcours avec EDUPATH.',
+        start: 'Découvrir EDUPATH',
+        advisor: 'Parler au conseiller IA',
+        imageAlt:
+          'Illustration de l’écosystème EDUPATH : orientation, conseiller IA, formations, établissements, ressources et feuille de route.',
       },
       reality: {
         eyebrow: 'La réalité en Haïti',
@@ -1314,6 +1301,21 @@ const frBase = {
     exportSuccess: 'Export téléchargé.',
     importSuccess: 'Données importées.',
     importError: 'Fichier invalide. Utilise un export JSON Edupath AI.',
+    dangerZoneTitle: 'Zone de danger',
+    deleteProfileTitle: 'Supprimer mon profil',
+    deleteProfileCopy:
+      'Cette action permet de supprimer les informations associées à ton profil EDUPATH. Tu pourras recommencer ton parcours avec un nouveau profil.',
+    deleteProfileCta: 'Supprimer mon profil',
+    deleteProfileConfirmTitle: 'Confirmer la suppression ?',
+    deleteProfileConfirmCopy:
+      'Es-tu sûr de vouloir supprimer ton profil ? Tes informations personnelles et tes préférences seront supprimées. Cette action peut être irréversible.',
+    deleteProfileCancel: 'Annuler',
+    deleteProfileConfirm: 'Confirmer la suppression',
+    deleteProfileDeleting: 'Suppression en cours…',
+    deleteProfileSuccess: 'Ton profil a été supprimé. Tu peux recommencer ton parcours.',
+    deleteProfilePartial:
+      'Ton profil a été supprimé localement, mais la synchronisation cloud n’a pas pu être entièrement confirmée. Reconnecte-toi pour vérifier.',
+    deleteProfileError: 'La suppression n’a pas pu aboutir. Réessaie.',
   },
 
   /* === AIDE === */

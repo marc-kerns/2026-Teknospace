@@ -31,7 +31,6 @@ import {
   Square,
   Sun,
   Trash2,
-  UserRound,
   Volume2,
   X,
 } from 'lucide-react'
@@ -1217,6 +1216,28 @@ function isEdupathResourceSource(source) {
   return false
 }
 
+function domainOf(url) {
+  try {
+    return new URL(String(url)).hostname.replace(/^www\./, '')
+  } catch {
+    return ''
+  }
+}
+
+function TypingDots() {
+  return (
+    <span className="inline-flex items-center gap-[4px]" aria-hidden="true">
+      {[0, 1, 2].map((i) => (
+        <span
+          key={i}
+          className="h-[5px] w-[5px] rounded-full bg-primary-muted animate-pulse-soft"
+          style={{ animationDelay: `${i * 140}ms` }}
+        />
+      ))}
+    </span>
+  )
+}
+
 function ChatMessage({ message, copied, onCopy, onSpeak, onRetry, onExecuteAction, onOpenWebPage, streaming }) {
   const isUser = message.role === 'user'
   const [sourcesOpen, setSourcesOpen] = useState(false)
@@ -1224,137 +1245,141 @@ function ChatMessage({ message, copied, onCopy, onSpeak, onRetry, onExecuteActio
     () => (Array.isArray(message.sources) ? message.sources.filter(isEdupathResourceSource) : []),
     [message.sources],
   )
+
   if (isUser) {
     return (
-      <div className="flex items-start justify-end gap-[8px] animate-fade-up">
-        <div className="max-w-[88%] break-words rounded-[18px] rounded-br-[4px] bg-primary px-[14px] py-[10px] text-[14px] leading-[1.5] text-on-primary shadow-soft sm:max-w-[82%]">
+      <div className="flex justify-end">
+        <div className="max-w-[88%] whitespace-pre-wrap break-words rounded-2xl rounded-br-md bg-primary-soft px-4 py-2.5 text-[14px] leading-relaxed text-text sm:max-w-[80%]">
           {message.content}
         </div>
-        <span className="mt-[2px] flex h-[30px] w-[30px] shrink-0 items-center justify-center rounded-[10px] bg-surface-2 text-muted" aria-hidden="true">
-          <UserRound size={14} />
-        </span>
       </div>
     )
   }
 
   return (
-    <div className="flex items-start gap-[8px] animate-fade-up">
-      <span className="mt-[2px] flex h-[30px] w-[30px] shrink-0 items-center justify-center rounded-[10px] bg-primary-soft text-primary">
-        <Sparkles size={14} aria-hidden="true" />
-      </span>
-      <div className="min-w-0 flex-1">
-        <div className="min-w-0 break-words rounded-[18px] rounded-tl-[4px] border border-line bg-surface p-[12px] shadow-soft sm:p-[14px]">
-          {message.content ? (
-            <MarkdownLite text={message.content} size="sm" onOpenUrl={onOpenWebPage} />
-          ) : (
-            <p className="text-[13.5px] text-muted">
-              {message.pending ? 'TS-Agent 01 consulte TS-o1 et EduMaps…' : ''}
-            </p>
-          )}
-          {message.interrupted && <p className="mt-[8px] text-[12px] italic text-muted">{fr.chatAgent.interrupted}</p>}
-          {message.failed && <p className="mt-[8px] text-[12px] text-danger">{fr.chatAgent.errorGeneric}</p>}
+    <div className="min-w-0">
+      {/* Réponse libre, sans carte — la réponse est l'élément visuel principal */}
+      <div className="min-w-0 break-words">
+        {message.content ? (
+          <MarkdownLite text={message.content} size="sm" onOpenUrl={onOpenWebPage} />
+        ) : message.pending ? (
+          <span className="inline-flex items-center gap-2 text-[13px] text-muted">
+            <TypingDots /> <span>Le conseiller rédige sa réponse…</span>
+          </span>
+        ) : null}
 
-          {message.actions?.length > 0 && (
-            <div className="mt-[10px] flex flex-wrap gap-[6px] border-t border-line pt-[10px]">
-              {message.actions.map((act, idx) => (
-                <button
-                  key={`${act.type}-${idx}`}
-                  type="button"
-                  onClick={() => onExecuteAction?.(act)}
-                  className="inline-flex min-h-[38px] items-center gap-[5px] rounded-[10px] border border-primary-muted bg-primary-soft px-[10px] py-[5px] text-left text-[12px] font-semibold text-primary transition-colors hover:border-primary hover:bg-primary hover:text-on-primary lg:min-h-[30px]"
-                >
-                  {act.type === 'ui.openWebPage' ? (
-                    <ExternalLink size={12} className="shrink-0" aria-hidden="true" />
-                  ) : (
-                    <ArrowUpRight size={13} className="shrink-0" aria-hidden="true" />
-                  )}
-                  <span className="break-words">{describeActionLabel(act)}</span>
-                </button>
-              ))}
-            </div>
-          )}
+        {message.interrupted && <p className="mt-2 text-[12px] italic text-muted">{fr.chatAgent.interrupted}</p>}
+        {message.failed && <p className="mt-2 text-[12px] text-danger">{fr.chatAgent.errorGeneric}</p>}
 
-          {verifiedResourceSources.length > 0 && (
-            <div className="mt-[10px] border-t border-line pt-[10px]">
+        {message.actions?.length > 0 && (
+          <div className="mt-3 flex flex-wrap gap-2">
+            {message.actions.map((act, idx) => (
               <button
+                key={`${act.type}-${idx}`}
                 type="button"
-                onClick={() => setSourcesOpen((prev) => !prev)}
-                aria-expanded={sourcesOpen}
-                className="inline-flex min-h-[38px] items-center gap-[6px] rounded-[8px] border border-line bg-surface-2 px-[10px] py-[5px] text-[12px] font-semibold text-text-soft transition-colors hover:border-primary hover:text-primary lg:min-h-0 lg:px-[8px] lg:py-[4px]"
+                onClick={() => onExecuteAction?.(act)}
+                className="inline-flex min-h-[36px] items-center gap-[5px] rounded-[10px] border border-primary-muted bg-primary-soft px-[12px] py-[6px] text-left text-[12px] font-semibold text-primary transition-colors hover:border-primary hover:bg-primary hover:text-on-primary"
               >
-                <Globe2 size={12} className="text-success" aria-hidden="true" />
-                <span>Voir les sources ({verifiedResourceSources.length})</span>
-                {sourcesOpen ? <ChevronUp size={12} aria-hidden="true" /> : <ChevronDown size={12} aria-hidden="true" />}
+                {act.type === 'ui.openWebPage' ? (
+                  <ExternalLink size={12} className="shrink-0" aria-hidden="true" />
+                ) : (
+                  <ArrowUpRight size={13} className="shrink-0" aria-hidden="true" />
+                )}
+                <span className="break-words">{describeActionLabel(act)}</span>
               </button>
-              {sourcesOpen && (
-                <ul className="mt-[6px] space-y-[6px] text-[12px]">
-                  {verifiedResourceSources.map((source, idx) => (
-                    <li key={`${source.id || source.chemin || source.url || source.titre}-${idx}`} className="flex flex-wrap items-center gap-x-[6px] gap-y-[4px] break-words text-text-soft">
-                      {source.id ? (
-                        <Link to={`/edumaps?school=${encodeURIComponent(source.id)}`} className="font-semibold text-primary underline">
-                          {source.titre}
-                        </Link>
-                      ) : source.chemin && source.chemin.startsWith('/') ? (
-                        <Link to={source.chemin} className="font-semibold text-primary underline">
-                          {source.titre}
-                        </Link>
-                      ) : (
-                        <span className="font-semibold text-text">{source.titre}</span>
-                      )}
-                      {source.chemin ? <span className="break-all font-mono text-[11px] text-muted">({source.chemin})</span> : null}
-                      {source.url ? (
-                        <button
-                          type="button"
-                          onClick={() => onOpenWebPage?.(source.url, source.titre)}
-                          className="inline-flex min-h-[32px] items-center gap-[3px] rounded-[6px] border border-primary-muted bg-primary-soft px-[8px] py-[2px] text-[11px] font-semibold text-primary transition-colors hover:bg-primary hover:text-on-primary lg:min-h-0 lg:px-[6px] lg:py-[1px]"
-                        >
-                          <ExternalLink size={10} aria-hidden="true" /> Ouvrir dans le site
-                        </button>
-                      ) : null}
-                      {source.dateVerification ? <span className="text-muted">· vérifié le {source.dateVerification}</span> : null}
+            ))}
+          </div>
+        )}
+
+        {verifiedResourceSources.length > 0 && (
+          <div className="mt-3">
+            <button
+              type="button"
+              onClick={() => setSourcesOpen((prev) => !prev)}
+              aria-expanded={sourcesOpen}
+              className="inline-flex min-h-[32px] items-center gap-[6px] text-[12px] font-semibold text-text-soft transition-colors hover:text-primary"
+            >
+              <Globe2 size={13} className="text-success" aria-hidden="true" />
+              <span>Voir les sources ({verifiedResourceSources.length})</span>
+              {sourcesOpen ? <ChevronUp size={12} aria-hidden="true" /> : <ChevronDown size={12} aria-hidden="true" />}
+            </button>
+            {sourcesOpen && (
+              <ul className="mt-2 space-y-1.5 text-[13px]">
+                {verifiedResourceSources.map((source, idx) => {
+                  const domain = source.url ? domainOf(source.url) : ''
+                  return (
+                    <li
+                      key={`${source.id || source.chemin || source.url || source.titre}-${idx}`}
+                      className="rounded-lg border border-line bg-surface-2/60 px-3 py-2"
+                    >
+                      <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                        {source.id ? (
+                          <Link to={`/edumaps?school=${encodeURIComponent(source.id)}`} className="break-words font-semibold text-primary underline decoration-primary/40 underline-offset-2">
+                            {source.titre}
+                          </Link>
+                        ) : source.url ? (
+                          <button
+                            type="button"
+                            onClick={() => onOpenWebPage?.(source.url, source.titre)}
+                            className="break-words text-left font-semibold text-primary underline decoration-primary/40 underline-offset-2 hover:decoration-primary"
+                          >
+                            {source.titre}
+                          </button>
+                        ) : source.chemin && source.chemin.startsWith('/') ? (
+                          <Link to={source.chemin} className="break-words font-semibold text-primary underline decoration-primary/40 underline-offset-2">
+                            {source.titre}
+                          </Link>
+                        ) : (
+                          <span className="break-words font-semibold text-text">{source.titre}</span>
+                        )}
+                        {domain && <span className="break-all font-mono text-[11px] text-muted">{domain}</span>}
+                        {source.dateVerification && <span className="text-[11px] text-muted">· vérifié le {source.dateVerification}</span>}
+                      </div>
+                      {source.extrait && <p className="mt-1 line-clamp-2 text-[12px] leading-relaxed text-muted">{source.extrait}</p>}
                     </li>
-                  ))}
-                </ul>
-              )}
-            </div>
-          )}
-
-          {!message.pending && <WhyPanel meta={message.meta} sources={verifiedResourceSources} />}
-        </div>
-
-        {!message.pending && (message.content || onRetry) && (
-          <div className="mt-[6px] flex flex-wrap items-center gap-[6px] pl-[4px]">
-            {message.content && (
-              <>
-                <button
-                  type="button"
-                  onClick={onCopy}
-                  className="inline-flex min-h-[36px] items-center gap-[4px] rounded-[8px] px-[10px] py-[2px] text-[12px] font-medium text-muted transition-colors hover:bg-surface-2 hover:text-text lg:min-h-0 lg:px-[8px]"
-                >
-                  {copied ? <Check size={12} className="text-success" aria-hidden="true" /> : <Copy size={12} aria-hidden="true" />}
-                  {copied ? 'Copié' : 'Copier'}
-                </button>
-                <button
-                  type="button"
-                  onClick={onSpeak}
-                  className="inline-flex min-h-[36px] items-center gap-[4px] rounded-[8px] px-[10px] py-[2px] text-[12px] font-medium text-muted transition-colors hover:bg-surface-2 hover:text-text lg:min-h-0 lg:px-[8px]"
-                >
-                  <Volume2 size={12} aria-hidden="true" /> Écouter
-                </button>
-              </>
-            )}
-            {onRetry && !streaming && (
-              <button
-                type="button"
-                onClick={onRetry}
-                className="inline-flex min-h-[36px] items-center gap-[4px] rounded-[8px] px-[10px] py-[2px] text-[12px] font-medium text-primary transition-colors hover:bg-primary-soft lg:min-h-0 lg:px-[8px]"
-              >
-                <RotateCcw size={12} aria-hidden="true" /> Réessayer
-              </button>
+                  )
+                })}
+              </ul>
             )}
           </div>
         )}
+
+        {!message.pending && <WhyPanel meta={message.meta} sources={verifiedResourceSources} />}
       </div>
+
+      {/* Actions discrètes sous la réponse */}
+      {!message.pending && (message.content || onRetry) && (
+        <div className="mt-1 flex flex-wrap items-center gap-1">
+          {message.content && (
+            <>
+              <button
+                type="button"
+                onClick={onCopy}
+                className="inline-flex min-h-[32px] items-center gap-1.5 rounded-md px-2 text-[12px] font-medium text-muted transition-colors hover:bg-surface-2 hover:text-text"
+              >
+                {copied ? <Check size={12} className="text-success" aria-hidden="true" /> : <Copy size={12} aria-hidden="true" />}
+                {copied ? 'Copié' : 'Copier'}
+              </button>
+              <button
+                type="button"
+                onClick={onSpeak}
+                className="inline-flex min-h-[32px] items-center gap-1.5 rounded-md px-2 text-[12px] font-medium text-muted transition-colors hover:bg-surface-2 hover:text-text"
+              >
+                <Volume2 size={12} aria-hidden="true" /> Écouter
+              </button>
+            </>
+          )}
+          {onRetry && !streaming && (
+            <button
+              type="button"
+              onClick={onRetry}
+              className="inline-flex min-h-[32px] items-center gap-1.5 rounded-md px-2 text-[12px] font-medium text-primary transition-colors hover:bg-primary-soft"
+            >
+              <RotateCcw size={12} aria-hidden="true" /> Réessayer
+            </button>
+          )}
+        </div>
+      )}
     </div>
   )
 }

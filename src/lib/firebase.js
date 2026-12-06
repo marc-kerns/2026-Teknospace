@@ -207,6 +207,7 @@ export async function syncUserProfileToFirestore(fbUser, patch = {}) {
         uid,
         firstName: clampStr(patch.firstName, 80) || fallbackName,
         photoURL: safeProfilePhotoUrl(fbUser.photoURL || patch.photoURL),
+        situation: clampStr(patch.situation, 40),
         level: clampStr(patch.level, 40),
         region: clampStr(patch.region, 60),
         department: clampStr(patch.department, 60),
@@ -227,6 +228,7 @@ export async function syncUserProfileToFirestore(fbUser, patch = {}) {
       const updatePayload = {
         firstName: clampStr(patch.firstName ?? current.firstName, 80) || fallbackName,
         photoURL: safeProfilePhotoUrl(fbUser.photoURL ?? patch.photoURL ?? current.photoURL),
+        situation: clampStr(patch.situation ?? current.situation, 40),
         level: clampStr(patch.level ?? current.level, 40),
         region: clampStr(patch.region ?? current.region, 60),
         department: clampStr(patch.department ?? current.department, 60),
@@ -482,6 +484,34 @@ export async function updateSupportMessageStatus(messageId, status, adminNote = 
   } catch (error) {
     handleFirestoreError(error, OperationType.UPDATE, path)
   }
+}
+
+/**
+ * Réinitialise UNIQUEMENT le profil EDUPATH dans Firestore (prénom, situation,
+ * préférences de parcours et questionnaire) SANS supprimer le compte
+ * d'authentification Firebase. Empêche qu'une ancienne sauvegarde cloud
+ * restaure automatiquement le profil après suppression.
+ * @returns {{ ok: boolean, cloudError: boolean }}
+ */
+export async function resetUserProfileCloudDataFromFirestore(fbUser) {
+  if (!fbUser?.uid) return { ok: false, cloudError: false }
+  const uid = fbUser.uid
+  let cloudError = false
+  if (fbUser.emailVerified) {
+    const paths = [
+      doc(db, 'users', uid, 'preferences', 'journey'),
+      doc(db, 'users', uid, 'preferences', 'assessment'),
+      doc(db, 'users', uid),
+    ]
+    for (const ref of paths) {
+      try {
+        await deleteDoc(ref)
+      } catch (err) {
+        if (err?.code !== 'not-found') cloudError = true
+      }
+    }
+  }
+  return { ok: !cloudError, cloudError }
 }
 
 export async function deleteUserCloudDataFromFirestore(fbUser) {

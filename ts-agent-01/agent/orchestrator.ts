@@ -40,6 +40,7 @@ export interface AgentSource {
   url?: string
   dateVerification?: string
   kind?: 'document' | 'pdf' | 'resource' | 'edumaps' | 'filiere' | 'page'
+  extrait?: string
 }
 
 export interface AgentResponseMeta {
@@ -515,7 +516,12 @@ export async function runAgentOrchestrator(input: OrchestratorInput): Promise<Ag
         const res = await searchWeb(String(call.args?.query || '').trim(), 5)
         for (const r of res.results) {
           if (isSafePublicWebUrl(r.url)) {
-            collectedSources.push({ titre: r.title, url: r.url, kind: 'resource' })
+            collectedSources.push({
+              titre: r.title,
+              url: r.url,
+              kind: 'resource',
+              extrait: String(r.content || '').slice(0, 160),
+            })
           }
         }
         messages.push({

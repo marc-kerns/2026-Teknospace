@@ -205,6 +205,20 @@ export const ht = {
     ctaChat: 'Mande konsèy',
     disclaimer:
       'Enfòmasyon EduMaps yo se dokimantè epi yo verifye lè sa posib. Frè ak kondisyon yo dwe konfime ak etablisman an.',
+    welcome: {
+      eyebrow: 'Byenveni sou Explorer',
+      title: 'Ranpli pwofil ou pou dekouvri chemen ou',
+      copy:
+        'Pou ba ou rekòmandasyon ki vrèman adapte, EDUPATH bezwen kèk enfòmasyon sou ou. Ranpli pwofil ou epi tounen: Explorer ap adapte tèt li otomatikman.',
+      missingLabel: 'Sa ou manke:',
+      missingSituation: 'sitiyasyon akademik ou',
+      missingLevel: 'nivo ou',
+      missingInterests: 'sant enterè ou yo',
+      missingGoals: 'objektif ou yo',
+      cta: 'Ranpli pwofil mwen',
+      ctaSecondary: 'Rekòmanse onbòde a',
+      imageAlt: 'Ilistrasyon ekosistèm EDUPATH la: oryantasyon, fòmasyon, etablisman ak fèy wout',
+    },
   },
   home: {
     audiences: {
@@ -329,40 +343,13 @@ export const ht = {
     },
     landing: {
       hero: {
-        eyebrow: 'Ayiti AI 2026 · Oryantasyon lekòl ann Ayiti',
-        title: 'Oryantasyon ou pa dwe tann.',
-        copy: 'Chwazi seri ou nan Nouvo Segondè a, jwenn lekòl sou EduMaps, epi konpare fòmasyon ann Ayiti — ak enfòmasyon ki gen sous, menm lè koneksyon an pa estab.',
-        start: 'Kòmanse gratis',
-        explore: 'Dekouvri seri yo',
-        map: 'Kat EduMaps',
-        promises: ['100 % gratis', 'Fonksyone san entènèt', 'Sous MENFP verifye'],
-        preview: {
-          tabs: ['Seri Nouvo Segondè', 'EduMaps', 'San entènèt'],
-          label: 'Apèsi 2026',
-          seriesTitle: 'Seri Nouvo Segondè',
-          seriesCount: 'MENFP · 4 seri jeneral',
-          seriesCopy: 'Gade matyè prensipal yo ak posiblite yo anvan ou chwazi chemen ou.',
-          series: [
-            { title: 'Syans lavi ak tè', focus: 'Sante, biyoloji, anviwònman' },
-            { title: 'Syans matematik ak fizik', focus: 'Jeni, enfòmatik, achitekti' },
-            { title: 'Syans ekonomik ak sosyal', focus: 'Jesyon, dwa, ekonomi' },
-          ],
-          reassurance: 'Se pa yon vèdik — se bon repè.',
-          compare: 'Konpare →',
-          mapAlt: 'Kanpis inivèsite ann Ayiti sou EduMaps',
-          mapEyebrow: 'Kat entèaktif 2D / 3D',
-          mapTitle: 'EduMaps Ayiti',
-          mapStats: ['Etablisman', 'Depatman', 'Wout'],
-          mapCta: 'Eksplore kat Ayiti a',
-          offlineTitle: 'Prepare pou reyalite ann Ayiti',
-          offlineCopy: 'Kouran koupe oswa rezo fèb? Enfòmasyon sou oryantasyon ou toujou disponib.',
-          offlineItems: [
-            { title: 'Fich seri ak tès disponib san entènèt', sub: 'Depo lokal ki an sekirite + senkronizasyon otomatik' },
-            { title: '4 lang disponib nenpòt lè', sub: 'Fransè, kreyòl ayisyen, anglè, panyòl' },
-            { title: 'Katalòg ki gen dat ak sous', sub: 'Bous, fòmasyon teknik ak inivèsite' },
-          ],
-          resourcesCta: 'Gade resous yo',
-        },
+        eyebrow: 'Ayiti AI 2026 · Oryantasyon ak aprantisaj ann Ayiti',
+        title: 'Avi w merite plis pase yon chwa pa aza.',
+        copy: 'Dekouvri posiblite ou yo, eksplore fòmasyon yo epi konstwi parcours ou avèk EDUPATH.',
+        start: 'Dekouvri EDUPATH',
+        advisor: 'Pale ak asistan IA a',
+        imageAlt:
+          'Ilistrasyon ekosistèm EDUPATH la : oryantasyon, asistan IA, fòmasyon, etablisman, resous ak fèy wout pèsonalize.',
       },
       reality: {
         eyebrow: 'Reyalite lavi ann Ayiti',
@@ -757,6 +744,21 @@ export const ht = {
     language: 'Lang',
     languageHint: 'Entèfas la ak asistan an sèvi ak lang sa a.',
     logout: 'Dekonekte',
+    dangerZoneTitle: 'Zòn danje',
+    deleteProfileTitle: 'Efase pwofil mwen',
+    deleteProfileCopy:
+      'Aksyon sa a efase enfòmasyon ki lye ak pwofil EDUPATH ou. W ap ka rekòmanse ak yon nouvo pwofil.',
+    deleteProfileCta: 'Efase pwofil mwen',
+    deleteProfileConfirmTitle: 'Konfime efase a ?',
+    deleteProfileConfirmCopy:
+      'Èske w sèten ou vle efase pwofil ou ? Enfòmasyon pèsonèl ou ak preferans ou yo pral efase. Aksyon sa a ka irevokab.',
+    deleteProfileCancel: 'Anile',
+    deleteProfileConfirm: 'Konfime efase a',
+    deleteProfileDeleting: 'Ap efase…',
+    deleteProfileSuccess: 'Pwofil ou te efase. Ou ka rekòmanse.',
+    deleteProfilePartial:
+      'Pwofil ou te efase lokalman, men senkronizasyon ak nwaj la pa t ka konfime nèt. Rekonekte w pou verifye.',
+    deleteProfileError: 'Efase a pa t ka fini. Eseye ankò.',
   },
 }
 

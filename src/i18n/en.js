@@ -206,6 +206,20 @@ export const en = {
     ctaChat: 'Ask for advice',
     disclaimer:
       'EduMaps information is documentary and verified where possible. Fees and requirements must be confirmed with the institution.',
+    welcome: {
+      eyebrow: 'Welcome to Explorer',
+      title: 'Complete your profile to discover your path',
+      copy:
+        'To give you truly tailored recommendations, EDUPATH needs a few details about you. Complete your profile and come back — Explorer will adapt automatically.',
+      missingLabel: 'You are missing:',
+      missingSituation: 'your academic situation',
+      missingLevel: 'your level',
+      missingInterests: 'your interests',
+      missingGoals: 'your goals',
+      cta: 'Complete my profile',
+      ctaSecondary: 'Restart onboarding',
+      imageAlt: 'Illustration of the EDUPATH ecosystem: guidance, programmes, institutions and roadmap',
+    },
   },
   home: {
     audiences: {
@@ -330,40 +344,13 @@ export const en = {
     },
     landing: {
       hero: {
-        eyebrow: 'Ayiti AI 2026 · School guidance in Haiti',
-        title: 'Your guidance should not have to wait.',
-        copy: 'Choose your series in the New Secondary system, find schools on EduMaps, and compare programs in Haiti — with sourced information, even without a stable connection.',
-        start: 'Get started for free',
-        explore: 'Explore study paths',
-        map: 'EduMaps map',
-        promises: ['100% free', 'Works offline', 'MENFP sources checked'],
-        preview: {
-          tabs: ['New Secondary series', 'EduMaps', 'Offline'],
-          label: '2026 preview',
-          seriesTitle: 'New Secondary series',
-          seriesCount: 'MENFP · 4 general series',
-          seriesCopy: 'Explore key subjects and opportunities before choosing a path.',
-          series: [
-            { title: 'Life and Earth Sciences', focus: 'Health, biology, environment' },
-            { title: 'Mathematical and Physical Sciences', focus: 'Engineering, computing, architecture' },
-            { title: 'Economic and Social Sciences', focus: 'Management, law, economics' },
-          ],
-          reassurance: 'Not a verdict — practical points of reference.',
-          compare: 'Compare →',
-          mapAlt: 'University campus in Haiti on EduMaps',
-          mapEyebrow: 'Interactive 2D / 3D map',
-          mapTitle: 'EduMaps Haiti',
-          mapStats: ['Institutions', 'Departments', 'Routes'],
-          mapCta: 'Explore the map of Haiti',
-          offlineTitle: 'Built for everyday life in Haiti',
-          offlineCopy: 'Power cuts or a weak network? Your guidance information stays available.',
-          offlineItems: [
-            { title: 'Series guides & quiz available offline', sub: 'Secure local storage + automatic sync' },
-            { title: '4 languages available at any time', sub: 'French, Haitian Creole, English, Spanish' },
-            { title: 'Dated, sourced catalog', sub: 'Scholarships, technical training and universities' },
-          ],
-          resourcesCta: 'Browse resources',
-        },
+        eyebrow: 'Ayiti AI 2026 · Guidance & learning in Haiti',
+        title: 'Your future deserves more than a random choice.',
+        copy: 'Discover your options, explore programs and build your journey with EDUPATH.',
+        start: 'Discover EDUPATH',
+        advisor: 'Talk to the AI advisor',
+        imageAlt:
+          'Illustration of the EDUPATH ecosystem: guidance, AI advisor, programs, institutions, resources and personalized roadmap.',
       },
       reality: {
         eyebrow: 'Everyday life in Haiti',
@@ -757,6 +744,21 @@ export const en = {
     language: 'Language',
     languageHint: 'The interface and the assistant use this language.',
     logout: 'Log out',
+    dangerZoneTitle: 'Danger zone',
+    deleteProfileTitle: 'Delete my profile',
+    deleteProfileCopy:
+      'This action removes the information linked to your EDUPATH profile. You will be able to start over with a new profile.',
+    deleteProfileCta: 'Delete my profile',
+    deleteProfileConfirmTitle: 'Confirm deletion?',
+    deleteProfileConfirmCopy:
+      'Are you sure you want to delete your profile? Your personal information and preferences will be removed. This action may be irreversible.',
+    deleteProfileCancel: 'Cancel',
+    deleteProfileConfirm: 'Confirm deletion',
+    deleteProfileDeleting: 'Deleting…',
+    deleteProfileSuccess: 'Your profile has been deleted. You can start over.',
+    deleteProfilePartial:
+      'Your profile was deleted locally, but cloud synchronization could not be fully confirmed. Reconnect to verify.',
+    deleteProfileError: 'Deletion could not be completed. Try again.',
   },
 }
 

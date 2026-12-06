@@ -48,6 +48,7 @@ import { PROFILE_LEVELS, scoreSeries } from '../data/scoring'
 import { fr } from '../i18n/fr'
 import { seriesStatusLabel, seriesStyle, seriesTypeLabel } from '../lib/display'
 import { categoryLabel, createSearchIndex, normalizeText, toDateLabel } from '../lib/search'
+import { isProfileComplete, missingProfileFields } from '../lib/profileCompleteness.ts'
 import { EDUMAPS_CATEGORIES } from '../data/edumaps/categories'
 import { EDUMAPS_ESTABLISHMENTS } from '../data/edumaps/establishments'
 
@@ -203,6 +204,68 @@ function getModuleLinks() {
       tone: 'bg-surface-3 text-text-soft',
     },
   ]
+}
+
+/* Écran d'accueil Explorer quand le profil est insuffisant : invite à compléter
+   le profil sans afficher de recommandations par défaut. */
+function ExplorerWelcome({ profile }) {
+  const missing = missingProfileFields(profile)
+  const missingLabels = {
+    situation: fr.explorer.welcome.missingSituation,
+    level: fr.explorer.welcome.missingLevel,
+    interests: fr.explorer.welcome.missingInterests,
+    goals: fr.explorer.welcome.missingGoals,
+  }
+  return (
+    <div className="page-container py-7 md:py-10">
+      <Breadcrumbs className="!mb-0" />
+      <div className="mt-6 grid max-w-5xl items-center gap-8 md:grid-cols-[1fr_0.9fr] md:gap-12">
+        <div className="min-w-0">
+          <p className="eyebrow">{fr.explorer.welcome.eyebrow}</p>
+          <h1 className="mt-4 font-title text-2xl md:text-3xl font-bold leading-[1.15] tracking-[-0.03em] text-text text-balance">
+            {fr.explorer.welcome.title}
+          </h1>
+          <p className="mt-4 max-w-xl text-base leading-relaxed text-muted">{fr.explorer.welcome.copy}</p>
+
+          {missing.length > 0 && (
+            <div className="mt-6 rounded-xl border border-line bg-surface p-4">
+              <p className="text-sm font-semibold text-text-soft">{fr.explorer.welcome.missingLabel}</p>
+              <ul className="mt-2 space-y-1.5">
+                {missing.map((key) => (
+                  <li key={key} className="flex items-start gap-2 text-sm text-muted">
+                    <span aria-hidden="true" className="mt-[7px] h-1.5 w-1.5 shrink-0 rounded-full bg-primary" />
+                    {missingLabels[key]}
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
+
+          <div className="mt-7 flex flex-wrap gap-3">
+            <Link to="/profil" className="btn btn-primary">
+              {fr.explorer.welcome.cta} <ArrowRight size={16} aria-hidden="true" />
+            </Link>
+            <Link to="/bienvenue" className="btn btn-secondary">
+              {fr.explorer.welcome.ctaSecondary}
+            </Link>
+          </div>
+        </div>
+
+        <div className="min-w-0">
+          <div className="overflow-hidden rounded-[24px] border border-line bg-surface shadow-soft">
+            <img
+              src="/images/edupath-journey-hub.png"
+              alt={fr.explorer.welcome.imageAlt}
+              width={1280}
+              height={720}
+              decoding="async"
+              className="h-auto w-full"
+            />
+          </div>
+        </div>
+      </div>
+    </div>
+  )
 }
 
 export default function FiliereOverview() {
@@ -412,6 +475,11 @@ export default function FiliereOverview() {
 
   if (filieresLoading && series.length === 0) {
     return <PageLoading label={fr.common.loading} />
+  }
+
+  // Profil incomplet → invitation à compléter (aucune recommandation par défaut).
+  if (!isProfileComplete(profile)) {
+    return <ExplorerWelcome profile={profile} />
   }
 
   return (

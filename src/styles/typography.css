@@ -80,6 +80,25 @@
     transition: color var(--transition-fast);
   }
 
+  /* === DIRECTION ÉDITORIALE ===
+     Chiffre « fantôme » d'index éditorial : grand, léger, brandé (lavande),
+     utilisé pour numéroter les listes sans recourir à des icônes décoratives. */
+  .ghost-numeral {
+    font-family: var(--font-title);
+    font-weight: 700;
+    line-height: 1;
+    letter-spacing: -0.02em;
+    color: var(--color-primary-muted);
+    opacity: 0.62;
+    font-variant-numeric: tabular-nums;
+  }
+
+  /* Fine règle horizontale éditoriale (séparateur de section discret). */
+  .rule {
+    height: 1px;
+    background: var(--color-border);
+  }
+
   .link-primary:hover {
     color: var(--color-primary-strong);
   }

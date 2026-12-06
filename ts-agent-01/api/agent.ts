@@ -121,7 +121,8 @@ function isRateLimited(ip: string): boolean {
 }
 
 // [TSA:GUARD] Nettoie le profil élève reçu : ne garde jamais nom complet, email, téléphone ou adresse civile.
-function sanitizeProfile(raw: unknown): SanitizedStudentProfile | null {
+// Seul le PRÉNOM (premier mot uniquement) est conservé pour personnaliser le ton du conseiller.
+export function sanitizeProfile(raw: unknown): SanitizedStudentProfile | null {
   if (!raw || typeof raw !== 'object') return null
   const input = raw as Record<string, unknown>
   const cleanText = (v: unknown, max: number) =>
@@ -131,8 +132,11 @@ function sanitizeProfile(raw: unknown): SanitizedStudentProfile | null {
       .slice(0, max)
   const cleanList = (v: unknown) =>
     Array.isArray(v) ? v.slice(0, 8).map((item) => cleanText(item, 60)).filter(Boolean) : []
+  // Garde uniquement le premier mot du prénom (jamais le nom complet).
+  const cleanFirstName = (v: unknown) => cleanText(v, 40).split(/\s+/)[0] || ''
 
   const sanitized: SanitizedStudentProfile = {
+    firstName: cleanFirstName(input.firstName),
     situation: cleanText(input.situation, 40),
     level: cleanText(input.level, 30),
     department: cleanText(input.department, 50),

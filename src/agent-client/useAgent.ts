@@ -38,6 +38,7 @@ export interface AgentSourceItem {
   url?: string
   dateVerification?: string
   kind?: 'document' | 'pdf' | 'resource' | 'edumaps' | 'filiere' | 'page'
+  extrait?: string
 }
 
 export interface AgentReasoningSummary {
@@ -182,9 +183,12 @@ function loadInitialThreads(): { threads: AgentThread[]; activeId: string } {
 }
 
 // Nettoie le profil avant envoi pour n'exposer ni nom civil, ni email, ni téléphone.
+// Seul le prénom est transmis (premier mot uniquement) pour personnaliser le conseiller.
 function buildAnonymizedProfile(profile: Record<string, unknown> | null) {
   if (!profile) return null
   const payload = {
+    firstName:
+      typeof profile.firstName === 'string' ? String(profile.firstName).trim().split(/\s+/)[0] || '' : '',
     situation: typeof profile.situation === 'string' ? profile.situation : '',
     level: typeof profile.level === 'string' ? profile.level : '',
     department: typeof profile.department === 'string' ? profile.department : '',

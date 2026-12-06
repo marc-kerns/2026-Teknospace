@@ -15,12 +15,13 @@ import {
   loadUserProfileFromFirestore,
   reloadCurrentUser,
   resendVerificationEmail as firebaseResendVerification,
+  resetUserProfileCloudDataFromFirestore,
   signOutFirebase,
   syncAssessmentToFirestore,
   syncJourneyPreferencesToFirestore,
   syncUserProfileToFirestore,
 } from '../lib/firebase'
-import { DEMO_KEYS, resetAllDemo, writeDemo } from '../lib/demoStore'
+import { DEMO_KEYS, removeDemo, resetAllDemo, writeDemo } from '../lib/demoStore'
 import { clearDemoDocuments } from '../lib/demoDocuments'
 import { getEduMapsFavorites, saveEduMapsFavorites } from '../lib/edumaps/storage'
 import { isSeriesLevel, scoreSeries } from '../data/scoring'
@@ -777,6 +778,109 @@ export function AppProvider({ children }) {
     return cloudResult
   }, [eraseLocalPreferences, refreshAuth, user?.id])
 
+  /* === SUPPRESSION DU PROFIL (conserve le compte d'authentification) === */
+  const deleteProfile = useCallback(async () => {
+    const currentFb = auth?.currentUser
+    const result = { server: false, cloud: false, local: true }
+
+    // 1. Réinitialise le profil côté serveur/local, en conservant le compte.
+    try {
+      await api.put('/auth/profile', {
+        firstName: '',
+        situation: '',
+        level: '',
+        region: '',
+        department: '',
+        commune: '',
+        constraints: [],
+        interests: [],
+        goals: [],
+        school: '',
+        academicNotes: '',
+      })
+      result.server = true
+    } catch {
+      result.server = false
+    }
+
+    // 2. Réinitialise les données cloud (profil + parcours + questionnaire), sans supprimer l'authentification.
+    if (currentFb?.emailVerified) {
+      try {
+        const cloud = await resetUserProfileCloudDataFromFirestore(currentFb)
+        result.cloud = cloud.ok
+      } catch {
+        result.cloud = false
+      }
+    } else {
+      result.cloud = true
+    }
+
+    // 3. Réinitialise l'état global en mémoire.
+    setRoadmapState(null)
+    setRoadmap(null)
+    setAssessmentState(null)
+    setChecklistState([])
+    setGuideChecklist([])
+    setSavedSeriesIdsState([])
+    setSavedSeries([])
+    setComparedSeriesIdsState([])
+    setComparedSeries([])
+    setComparedResourceIdsState([])
+    setComparedResources([])
+    setActivity([])
+    setResourceViews([])
+    setReports([])
+    setNotificationPrefsState({ weekly: true, resources: false, updates: false })
+    setNotifications({ weekly: true, resources: false, updates: false })
+    saveEduMapsFavorites([])
+    setMyResources({ recommended: [], saved: [], cited: [], browseAll: true })
+
+    // 4. Supprime les données locales liées au profil.
+    ;['roadmap', 'assessment', 'saved-series', 'compared-series', 'compared-resources', 'guide-checklist', 'activity', 'resource-views', 'assistant-reports', 'notifications', 'profile'].forEach(
+      (key) => removeValue(key),
+    )
+    if (user?.id) removeValue(`assessment:${user.id}`)
+    try {
+      const extra = []
+      for (let idx = 0; idx < window.localStorage.length; idx += 1) {
+        const key = window.localStorage.key(idx)
+        if (key && (key.startsWith('ts-agent-01.') || key.startsWith('teknospace.edumaps.'))) {
+          extra.push(key)
+        }
+      }
+      extra.forEach((key) => window.localStorage.removeItem(key))
+    } catch {
+      /* stockage indisponible : on ignore */
+    }
+    // Profil, favoris et historique de démonstration (la session démo est conservée).
+    removeDemo(DEMO_KEYS.profile)
+    removeDemo(DEMO_KEYS.saved)
+    removeDemo(DEMO_KEYS.cited)
+    removeDemo(DEMO_KEYS.chat)
+
+    // 5. Met à jour l'utilisateur en mémoire (profil vidé, identité et rôle conservés).
+    setUser((prev) =>
+      prev
+        ? {
+            ...prev,
+            firstName: '',
+            situation: '',
+            level: '',
+            region: '',
+            department: '',
+            commune: '',
+            constraints: [],
+            interests: [],
+            goals: [],
+            school: '',
+            academicNotes: '',
+          }
+        : prev,
+    )
+
+    return result
+  }, [user?.id])
+
   const value = useMemo(
     () => ({
       // Session et rôle
@@ -850,6 +954,7 @@ export function AppProvider({ children }) {
       reportAssistant,
       eraseLocalPreferences,
       deleteAllUserData,
+      deleteProfile,
       syncEduMapsFavorites,
 
       // Utilitaires
@@ -868,7 +973,7 @@ export function AppProvider({ children }) {
       savedSeriesIds, comparedSeriesIds, toggleSavedSeries, toggleComparedSeries, setComparedSeriesSelection,
       assessment, saveAssessmentResult, resetAssessment, roadmap, saveRoadmap, toggleRoadmapStep, updateRoadmapObjective, checklist, toggleChecklistItem, resetChecklist,
       notificationPrefs, updateNotificationPrefs, activity, resourceViews, viewResource, reports, reportAssistant,
-      eraseLocalPreferences, deleteAllUserData, syncEduMapsFavorites, addToast, dismissToast,
+      eraseLocalPreferences, deleteAllUserData, deleteProfile, syncEduMapsFavorites, addToast, dismissToast,
     ],
   )
 

@@ -1,7 +1,7 @@
 /* Profil et paramètres. Les informations d’identité sont enregistrées sur le
    serveur ; le thème et les notifications restent des préférences locales. */
 import { useEffect, useState } from 'react'
-import { Link, useLocation } from 'react-router-dom'
+import { Link, useLocation, useNavigate } from 'react-router-dom'
 import {
   Bell,
   Check,
@@ -17,10 +17,12 @@ import {
   ShieldCheck,
   Sparkles,
   Sun,
+  Trash2,
   UserRound,
 } from 'lucide-react'
 import PageHeader from '../components/PageHeader'
 import Badge from '../components/Badge'
+import Modal from '../components/Modal'
 import { PageLoading } from '../components/LoadingState'
 import Select from '../components/ui/Select'
 import { fr, LANGUAGES } from '../i18n/fr'
@@ -71,12 +73,14 @@ function initials(name) {
 
 export default function Profile() {
   const location = useLocation()
+  const navigate = useNavigate()
   const {
     user,
     isAuthenticated,
     profile,
     authLoading,
     updateProfile,
+    deleteProfile,
     themeMode,
     setTheme,
     language,
@@ -99,6 +103,8 @@ export default function Profile() {
     academicNotes: '',
   })
   const [busy, setBusy] = useState(false)
+  const [deleteOpen, setDeleteOpen] = useState(false)
+  const [deleting, setDeleting] = useState(false)
 
   useEffect(() => {
     if (!profile) return
@@ -158,6 +164,25 @@ export default function Profile() {
       addToast(error.message, 'danger')
     } finally {
       setBusy(false)
+    }
+  }
+
+  const handleDeleteProfile = async () => {
+    setDeleting(true)
+    try {
+      const result = await deleteProfile()
+      setDeleteOpen(false)
+      if (result?.cloud === false || result?.server === false) {
+        addToast(fr.profile.deleteProfilePartial, 'warning')
+      } else {
+        addToast(fr.profile.deleteProfileSuccess)
+      }
+      navigate('/bienvenue')
+    } catch (error) {
+      setDeleteOpen(false)
+      addToast(error?.message || fr.profile.deleteProfileError, 'danger')
+    } finally {
+      setDeleting(false)
     }
   }
 
@@ -318,6 +343,45 @@ export default function Profile() {
           <section className="card p-4"><div className="flex items-start gap-2"><CircleHelp size={16} className="mt-0.5 text-muted" aria-hidden="true" /><div><h2 className="font-title text-base font-semibold text-text sm:text-lg">{fr.nav.help}</h2><p className="mt-1 text-sm leading-relaxed text-muted">{fr.help.copy}</p><Link to="/aide" className="mt-2 inline-flex items-center gap-1 text-xs font-semibold text-primary">{fr.help.eyebrow} →</Link></div></div></section>
         </div>
       </div>
+
+      {/* === ZONE DE DANGER === */}
+      <section
+        className="mt-6 rounded-card border border-danger bg-danger-soft p-[16px] sm:p-5 md:p-6"
+        aria-labelledby="danger-zone-title"
+      >
+        <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
+          <div className="min-w-0">
+            <p id="danger-zone-title" className="eyebrow !text-danger">{fr.profile.dangerZoneTitle}</p>
+            <h2 className="mt-1 font-title text-lg font-semibold text-text sm:text-xl">{fr.profile.deleteProfileTitle}</h2>
+            <p className="mt-1.5 max-w-xl text-sm leading-relaxed text-muted">{fr.profile.deleteProfileCopy}</p>
+          </div>
+          <button
+            type="button"
+            onClick={() => setDeleteOpen(true)}
+            className="btn btn-danger shrink-0 self-start"
+          >
+            <Trash2 size={15} aria-hidden="true" /> {fr.profile.deleteProfileCta}
+          </button>
+        </div>
+      </section>
+
+      <Modal
+        open={deleteOpen}
+        onClose={() => setDeleteOpen(false)}
+        title={fr.profile.deleteProfileConfirmTitle}
+        description={fr.profile.deleteProfileConfirmCopy}
+        size="sm"
+        footer={
+          <>
+            <button type="button" className="btn btn-secondary" onClick={() => setDeleteOpen(false)} disabled={deleting}>
+              {fr.profile.deleteProfileCancel}
+            </button>
+            <button type="button" className="btn btn-danger" onClick={handleDeleteProfile} disabled={deleting}>
+              {deleting ? fr.profile.deleteProfileDeleting : fr.profile.deleteProfileConfirm}
+            </button>
+          </>
+        }
+      />
     </div>
   )
 }

@@ -69,13 +69,14 @@ export function getDemoUser() {
     username: current.role === 'admin' ? 'admin' : 'eleve_demo',
     role: current.role === 'admin' ? 'admin' : 'eleve',
     firstName: current.role === 'admin' ? 'Admin Démo' : profile.firstName || 'Élève',
-    level: profile.level || 'ns3',
+    situation: profile.situation || '',
+    level: profile.level || '',
     region: profile.region || 'port-au-prince',
     department: profile.department || '',
     commune: profile.commune || '',
     constraints: profile.constraints || [],
-    interests: profile.interests || ['Sciences et santé', 'Informatique et technologie'],
-    goals: profile.goals || ['Continuer à l’université'],
+    interests: profile.interests || [],
+    goals: profile.goals || [],
     school: profile.school || '',
     academicNotes: profile.academicNotes || '',
     langue: current.langue || profile.langue || 'fr',
@@ -306,13 +307,14 @@ export async function demoRequest(path, { method = 'GET', body } = {}) {
   if (pathname === '/auth/register') {
     writeDemo(DEMO_KEYS.profile, {
       firstName: body?.firstName || '',
+      situation: body?.situation || '',
       level: body?.level || '',
       department: body?.department || '',
       commune: body?.commune || '',
       constraints: body?.constraints || [],
       langue: body?.langue || 'fr',
-      interests: ['Sciences et santé'],
-      goals: ['Continuer à l’université'],
+      interests: body?.interests || [],
+      goals: body?.goals || [],
     })
     setSession('eleve', body?.langue || 'fr')
     return { user: getDemoUser(), mustChangePassword: false }
@@ -327,6 +329,7 @@ export async function demoRequest(path, { method = 'GET', body } = {}) {
     const next = {
       ...previous,
       ...(body?.firstName !== undefined ? { firstName: body.firstName } : {}),
+      ...(body?.situation !== undefined ? { situation: body.situation } : {}),
       ...(body?.level !== undefined ? { level: body.level } : {}),
       ...(body?.region !== undefined ? { region: body.region } : {}),
       ...(body?.department !== undefined ? { department: body.department } : {}),

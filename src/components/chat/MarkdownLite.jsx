@@ -1,17 +1,18 @@
 /* ==========================================================================
-   MarkdownLite — rendu Markdown minimal, sans dépendance externe.
+   MarkdownLite — rendu Markdown éditorial (React), sans dépendance externe.
    --------------------------------------------------------------------------
-   • Titres (##), gras, italique, code inline, listes, citations, séparateurs.
-   • Liens cliquables UNIQUEMENT http(s) — jamais de javascript: ou data:.
-   • Chaque section (titre) devient un bloc repliable (<details>) avec numéro
-     et icône Lucide : pratique pour les 7 sections de l'agent.
+   Le découpage en blocs est assuré par markdownParser.ts (testable) ; ce
+   fichier ne fait que transformer ces blocs en éléments React, sûrs par
+   construction (pas de dangerouslySetInnerHTML).
+   • Titres libres (pas de cartes repliables), tableaux avec défilement,
+     listes imbriquées, blocs de code, citations, liens http(s) uniquement.
    ========================================================================== */
-import { Fragment, useEffect, useRef } from 'react'
-import { ChevronDown } from 'lucide-react'
+import { Fragment } from 'react'
+import { parseBlocks } from './markdownParser'
 
 const SAFE_LINK = /^https?:\/\//i
 
-/* Découpe une ligne en morceaux : liens, gras, italique, code. */
+/* --- INLINE : liens, gras, italique, code --- */
 const INLINE_PATTERN = /(\[[^\]]+\]\([^)]+\)|\*\*[^*]+\*\*|\*[^*]+\*|`[^`]+`)/g
 
 function renderInline(text, keyPrefix, onOpenUrl = null) {
@@ -21,7 +22,7 @@ function renderInline(text, keyPrefix, onOpenUrl = null) {
     if (!part) return null
     if (part.startsWith('`') && part.endsWith('`')) {
       return (
-        <code key={key} className="rounded bg-surface-2 px-1 py-0.5 font-mono text-sm text-text [overflow-wrap:anywhere]">
+        <code key={key} className="rounded bg-surface-2 px-1.5 py-0.5 font-mono text-[0.85em] text-text [overflow-wrap:anywhere]">
           {part.slice(1, -1)}
         </code>
       )
@@ -35,7 +36,7 @@ function renderInline(text, keyPrefix, onOpenUrl = null) {
     const link = part.match(/^\[([^\]]+)\]\(([^)]+)\)$/)
     if (link) {
       const [, label, href] = link
-      if (!SAFE_LINK.test(href)) return <span key={key}>{label}</span>
+      if (!SAFE_LINK.test(href)) return <Fragment key={key}>{label}</Fragment>
       if (onOpenUrl) {
         return (
           <button
@@ -64,179 +65,120 @@ function renderInline(text, keyPrefix, onOpenUrl = null) {
   })
 }
 
-/* Regroupe les lignes en blocs : listes, citations, paragraphes. */
-function renderBlocks(lines, keyPrefix, textSizeClass = 'text-base', onOpenUrl = null) {
-  const blocks = []
-  let paragraph = []
-  let list = null
-
-  const flushParagraph = () => {
-    if (paragraph.length === 0) return
-    blocks.push(
-      <p key={`${keyPrefix}-p-${blocks.length}`} className={`${textSizeClass} break-words leading-relaxed text-text-soft`}>
-        {renderInline(paragraph.join(' '), `${keyPrefix}-p-${blocks.length}`, onOpenUrl)}
-      </p>,
-    )
-    paragraph = []
-  }
-  const flushList = () => {
-    if (!list) return
-    const Tag = list.ordered ? 'ol' : 'ul'
-    blocks.push(
-      <Tag
-        key={`${keyPrefix}-l-${blocks.length}`}
-        className={`my-[6px] space-y-[4px] pl-5 ${textSizeClass} leading-relaxed text-text-soft ${list.ordered ? 'list-decimal' : 'list-disc'}`}
-      >
-        {list.items.map((item, index) => (
-          <li key={`${keyPrefix}-li-${index}`}>{renderInline(item, `${keyPrefix}-li-${index}`, onOpenUrl)}</li>
-        ))}
-      </Tag>,
-    )
-    list = null
-  }
-
-  for (const raw of lines) {
-    const line = raw.trimEnd()
-    const trimmed = line.trim()
-    if (!trimmed) {
-      flushParagraph()
-      flushList()
-      continue
-    }
-    if (/^([-*_])\1{2,}$/.test(trimmed)) {
-      flushParagraph()
-      flushList()
-      blocks.push(<hr key={`${keyPrefix}-hr-${blocks.length}`} className="my-2 border-line" />)
-      continue
-    }
-    if (trimmed.startsWith('> ')) {
-      flushParagraph()
-      flushList()
-      blocks.push(
-        <blockquote
-          key={`${keyPrefix}-q-${blocks.length}`}
-          className={`my-2 rounded-r-lg border-l-2 border-primary bg-primary-soft px-3 py-2 ${textSizeClass} leading-relaxed text-text-soft`}
-        >
-          {renderInline(trimmed.slice(2), `${keyPrefix}-q-${blocks.length}`, onOpenUrl)}
-        </blockquote>,
-      )
-      continue
-    }
-    const ordered = trimmed.match(/^\d+[.)]\s+(.*)$/)
-    const bullet = trimmed.match(/^[-*+]\s+(.*)$/)
-    if (ordered || bullet) {
-      flushParagraph()
-      const isOrdered = Boolean(ordered)
-      if (!list || list.ordered !== isOrdered) {
-        flushList()
-        list = { ordered: isOrdered, items: [] }
-      }
-      list.items.push(ordered ? ordered[1] : bullet[1])
-      continue
-    }
-    paragraph.push(trimmed)
-  }
-  flushParagraph()
-  flushList()
-  return blocks
+const HEADING_STYLES = {
+  1: 'mt-5 mb-2 font-title text-lg md:text-xl font-bold tracking-tight text-text',
+  2: 'mt-5 mb-2 font-title text-base md:text-[17px] font-bold tracking-tight text-text',
+  3: 'mt-4 mb-1.5 font-title text-[15px] font-semibold text-text',
+  4: 'mt-3 mb-1 font-title text-sm font-semibold text-text',
 }
 
-/* Titre de section : « ## 1. Résumé du profil » ou « **1. Résumé du profil** ». */
-function sectionTitle(line) {
-  const trimmed = line.trim()
-  const heading = trimmed.match(/^#{1,4}\s+(.+)$/)
-  if (heading) return heading[1].replace(/^\d+[.)]\s*/, '').replace(/[*_`]/g, '').trim()
-  const bold = trimmed.match(/^\*\*(.+)\*\*$/)
-  if (bold && /^\d+[.)]\s+/.test(bold[1])) return bold[1].replace(/^\d+[.)]\s*/, '').replace(/[*_`]/g, '').trim()
-  return null
-}
-
-/* Bloc repliable : `open` n'est appliqué qu'une fois, pour ne pas refermer
-   une section que l'élève a ouverte pendant le streaming. */
-function Section({ open, number, title, children }) {
-  const ref = useRef(null)
-  useEffect(() => {
-    if (open && ref.current && !ref.current.open) ref.current.open = true
-  }, [open])
+function ListItems({ items, ordered, keyPrefix, onOpenUrl }) {
+  const Tag = ordered ? 'ol' : 'ul'
   return (
-    <details ref={ref} className="group rounded-[12px] border border-line bg-surface-2/60 transition-colors open:bg-surface">
-      <summary className="flex min-h-[44px] cursor-pointer list-none items-center justify-between gap-[10px] px-[12px] py-[8px] font-title text-[13.5px] font-semibold text-text transition-colors hover:text-primary lg:min-h-[38px] [&::-webkit-details-marker]:hidden">
-        <span className="flex min-w-0 items-center gap-[8px]">
-          <span className="flex h-[20px] w-[20px] shrink-0 items-center justify-center rounded-[6px] bg-primary-soft text-[11px] font-bold text-primary tabular-nums">
-            {number}
-          </span>
-          <span className="break-words">{title}</span>
-        </span>
-        <ChevronDown
-          size={14}
-          aria-hidden="true"
-          className="shrink-0 text-muted transition-transform duration-200 group-open:rotate-180"
-        />
-      </summary>
-      <div className="min-w-0 border-t border-line px-[12px] pb-[10px] pt-[8px]">{children}</div>
-    </details>
+    <Tag className={`${ordered ? 'list-decimal' : 'list-disc'} space-y-1.5 pl-5 marker:text-muted`}>
+      {items.map((item, index) => (
+        <li key={`${keyPrefix}-${index}`} className="leading-relaxed text-text-soft">
+          {renderInline(item.text, `${keyPrefix}-${index}`, onOpenUrl)}
+          {item.children && (
+            <ListItems items={item.children} ordered keyPrefix={`${keyPrefix}-${index}-n`} onOpenUrl={onOpenUrl} />
+          )}
+        </li>
+      ))}
+    </Tag>
   )
 }
 
-export function splitSections(text) {
-  const lines = String(text || '').split(/\r?\n/)
-  const sections = []
-  let current = { title: null, lines: [] }
-  for (const line of lines) {
-    const title = sectionTitle(line)
-    if (title) {
-      if (current.title || current.lines.some((item) => item.trim())) sections.push(current)
-      current = { title, lines: [] }
-    } else {
-      current.lines.push(line)
-    }
-  }
-  if (current.title || current.lines.some((item) => item.trim())) sections.push(current)
-  return sections
-}
-
-export default function MarkdownLite({ text, collapsible = true, className = '', size = 'base', onOpenUrl = null }) {
-  const textSizeClass = size === 'sm' ? 'text-[14px]' : 'text-base'
-  const sections = splitSections(text)
-  const hasSections = sections.some((section) => section.title)
-  if (!hasSections) {
-    return <div className={`space-y-[8px] ${className}`}>{renderBlocks(String(text || '').split(/\r?\n/), 'md', textSizeClass, onOpenUrl)}</div>
-  }
-
-  // Sur mobile, on laisse ouvertes la première section et la dernière
-  // (Sources vérifiables) ; les autres sont repliées pour raccourcir la lecture.
-  const compact = typeof window !== 'undefined' && window.matchMedia?.('(max-width: 640px)').matches
-  let sectionOrder = 0
-
-  return (
-    <div className={`space-y-[8px] ${className}`}>
-      {sections.map((section, index) => {
-        if (!section.title) {
-          return <div key={`intro-${index}`} className="space-y-[8px]">{renderBlocks(section.lines, `intro-${index}`, textSizeClass, onOpenUrl)}</div>
-        }
-        sectionOrder += 1
-        const currentNumber = sectionOrder
-        const content = <div className="space-y-[8px]">{renderBlocks(section.lines, `s-${index}`, textSizeClass, onOpenUrl)}</div>
-        if (!collapsible) {
-          return (
-            <section key={`sec-${index}`} className="rounded-[12px] border border-line bg-surface">
-              <h4 className="text-[14px] md:text-[15px] flex items-center gap-[8px] border-b border-line px-[12px] py-[8px] font-title font-semibold text-text">
-                <span className="flex h-[20px] w-[20px] shrink-0 items-center justify-center rounded-[6px] bg-primary-soft text-[11px] font-bold text-primary tabular-nums">
-                  {currentNumber}
-                </span>
-                <span>{section.title}</span>
-              </h4>
-              <div className="px-[12px] py-[10px]">{content}</div>
-            </section>
-          )
-        }
-        const open = !compact || index === 0 || index === sections.length - 1
+function renderBlocks(blocks, keyPrefix, textSizeClass, onOpenUrl) {
+  return blocks.map((block, index) => {
+    const key = `${keyPrefix}-${index}`
+    switch (block.type) {
+      case 'heading':
         return (
-          <Section key={`sec-${index}`} open={open} number={currentNumber} title={section.title}>
-            {content}
-          </Section>
+          <h3 key={key} className={HEADING_STYLES[block.level] || HEADING_STYLES[2]}>
+            {renderInline(block.text, key, onOpenUrl)}
+          </h3>
         )
-      })}
-    </div>
-  )
+      case 'paragraph':
+        return (
+          <p key={key} className={`${textSizeClass} leading-relaxed text-text-soft [overflow-wrap:anywhere]`}>
+            {renderInline(block.text, key, onOpenUrl)}
+          </p>
+        )
+      case 'list':
+        return (
+          <div key={key} className="my-2">
+            <ListItems items={block.items} ordered={block.ordered} keyPrefix={key} onOpenUrl={onOpenUrl} />
+          </div>
+        )
+      case 'blockquote':
+        return (
+          <blockquote
+            key={key}
+            className="my-2 rounded-r-lg border-l-2 border-primary bg-primary-soft px-3 py-2 leading-relaxed text-text-soft"
+          >
+            {renderInline(block.text, key, onOpenUrl)}
+          </blockquote>
+        )
+      case 'code':
+        return (
+          <pre key={key} className="my-2 overflow-x-auto rounded-lg border border-line bg-surface-2 p-3">
+            <code className="font-mono text-[13px] leading-relaxed text-text">{block.code}</code>
+          </pre>
+        )
+      case 'table':
+        return (
+          <div key={key} className="my-3 overflow-x-auto rounded-lg border border-line">
+            <table className="w-full border-collapse text-[13px] leading-relaxed">
+              <thead>
+                <tr className="border-b border-line bg-surface-2">
+                  {block.headerCells.map((cell, ci) => (
+                    <th key={ci} className="whitespace-nowrap px-3 py-2 text-left font-title font-semibold text-text">
+                      {renderInline(cell, `${key}-th-${ci}`, onOpenUrl)}
+                    </th>
+                  ))}
+                </tr>
+              </thead>
+              <tbody>
+                {block.rows.map((row, ri) => (
+                  <tr key={ri} className="border-b border-line last:border-b-0">
+                    {block.headerCells.map((_, ci) => (
+                      <td key={ci} className="px-3 py-2 align-top text-text-soft">
+                        {renderInline(row[ci] || '', `${key}-td-${ri}-${ci}`, onOpenUrl)}
+                      </td>
+                    ))}
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )
+      case 'hr':
+        return <hr key={key} className="my-3 border-line" />
+      default:
+        return null
+    }
+  })
+}
+
+export default function MarkdownLite({ text, className = '', size = 'base', onOpenUrl = null }) {
+  const textSizeClass = size === 'sm' ? 'text-[14px]' : 'text-base'
+  const blocks = parseBlocks(text)
+  return <div className={`space-y-2.5 ${className}`}>{renderBlocks(blocks, 'md', textSizeClass, onOpenUrl)}</div>
+}
+
+/* Rétro-compatibilité : certains appelants utilisaient `collapsible` / `splitSections`. */
+export function splitSections(text) {
+  const blocks = parseBlocks(text)
+  const sections = []
+  let current = { title: null, blocks: [] }
+  for (const block of blocks) {
+    if (block.type === 'heading' && block.level === 2) {
+      if (current.title || current.blocks.length > 0) sections.push(current)
+      current = { title: block.text, blocks: [] }
+    } else {
+      current.blocks.push(block)
+    }
+  }
+  if (current.title || current.blocks.length > 0) sections.push(current)
+  return sections
 }
