@@ -110,11 +110,38 @@ function detectLocalProtocol(baseUrl: string, configuredProtocol: 'auto' | 'olla
   return 'openai'
 }
 
+// [TSA:EDIT-HERE] Clé DeepSeek dédiée (DeepSeek = API compatible OpenAI, base https://api.deepseek.com).
+function getDeepSeekApiKey(): string {
+  return String(process.env.DEEPSEEK_API_KEY || '').trim()
+}
+
+function isDeepSeekConfigured(): boolean {
+  return Boolean(getDeepSeekApiKey()) || /deepseek/i.test(String(process.env.LLM_BASE_URL || ''))
+}
+
+// [TSA:EDIT-HERE] Base URL OpenAI-compatible : DeepSeek par défaut si une clé DeepSeek est présente.
+function resolveOpenAiBaseUrl(): string {
+  const explicit = String(process.env.LLM_BASE_URL || process.env.DEEPSEEK_BASE_URL || '').trim()
+  if (explicit) return explicit.replace(/\/+$/, '')
+  return isDeepSeekConfigured() ? 'https://api.deepseek.com' : 'https://api.openai.com/v1'
+}
+
+// [TSA:EDIT-HERE] Résout le modèle OpenAI-compatible. Ignore 'auto', 'local-llm' et les noms Gemini (réservés aux autres fournisseurs).
+function resolveOpenAiModel(requestedModel: string): string {
+  const explicit = String(process.env.LLM_MODEL || process.env.DEEPSEEK_MODEL || '').trim()
+  if (explicit) return explicit
+  if (!requestedModel || requestedModel === 'auto' || requestedModel === 'local-llm' || /^gemini-/i.test(requestedModel)) {
+    return 'deepseek-chat'
+  }
+  return requestedModel
+}
+
 // Détermine quel fournisseur est actif uniquement à partir des variables d'environnement serveur (et du modèle demandé si compatible).
 export function resolveLlmProvider(requestedModel?: string): LlmProviderKind {
   const forced = String(process.env.LLM_PROVIDER || 'auto').trim().toLowerCase()
   const localCfg = getLocalLlmConfig()
   const hasOpenAi = Boolean(String(process.env.LLM_API_KEY || '').trim())
+  const hasDeepSeek = Boolean(getDeepSeekApiKey())
   const hasGemini = isGeminiConfigured()
 
   if (requestedModel === 'local-llm') {
@@ -124,11 +151,11 @@ export function resolveLlmProvider(requestedModel?: string): LlmProviderKind {
 
   if (forced === 'none') return 'none'
   if (forced === 'local') return localCfg.configured ? 'local' : 'none'
-  if (forced === 'openai' && hasOpenAi) return 'openai'
+  if ((forced === 'openai' || forced === 'deepseek') && (hasOpenAi || hasDeepSeek)) return 'openai'
   if (forced === 'gemini' && hasGemini) return 'gemini'
 
   if (localCfg.configured) return 'local'
-  if (hasOpenAi) return 'openai'
+  if (hasDeepSeek || hasOpenAi) return 'openai'
   if (hasGemini) return 'gemini'
   return 'none'
 }
@@ -305,7 +332,7 @@ export async function getAgentRuntimeStatus(): Promise<AgentRuntimeStatus> {
 
   let modelConfigured: string | null = null
   if (effectiveProvider === 'local') modelConfigured = localRuntime.model
-  else if (effectiveProvider === 'openai') modelConfigured = String(process.env.LLM_MODEL || 'gpt-4o-mini')
+  else if (effectiveProvider === 'openai') modelConfigured = resolveOpenAiModel('auto')
   else if (effectiveProvider === 'gemini') modelConfigured = String(process.env.GEMINI_MODEL || FAST_GEMINI_MODEL)
 
   return {
@@ -682,9 +709,9 @@ export async function callLlmTurn(input: LlmTurnInput, customAdapter?: LlmAdapte
   }
   if (provider === 'openai') {
     return callOpenAiEndpoint(input, {
-      baseUrl: String(process.env.LLM_BASE_URL || 'https://api.openai.com/v1'),
-      apiKey: String(process.env.LLM_API_KEY || '').trim(),
-      model: String(process.env.LLM_MODEL || (input.model === 'local-llm' ? 'gpt-4o-mini' : input.model) || 'gpt-4o-mini').trim(),
+      baseUrl: resolveOpenAiBaseUrl(),
+      apiKey: getDeepSeekApiKey() || String(process.env.LLM_API_KEY || '').trim(),
+      model: resolveOpenAiModel(input.model),
       providerLabel: 'openai-compatible',
     })
   }

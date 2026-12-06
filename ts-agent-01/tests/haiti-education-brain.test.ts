@@ -24,7 +24,8 @@ const ALL_TEN_DEPARTMENTS = [
   'Nippes',
 ] as const
 
-const ALL_FOUR_PATHWAYS = ['classique', 'professionnel', 'semi_professionnel', 'universites'] as const
+const ALL_THREE_CATEGORIES = ['universites', 'techniques', 'langues'] as const
+const SCOLAIRE_CATEGORIES = new Set(['lycees', 'secondaire', 'prescolaire_fondamental'])
 
 const settings = resolveSettings({
   ton: { mode: 'orientation', longueur: 'detaillee' },
@@ -54,23 +55,25 @@ try {
   }
   console.log('1/3 TS-o1 (brain.db) OK : MENFP, 4 types d’écoles et 10 départements couverts.')
 
-  // 2. Vérifier EduMaps (edumaps.db) : les 4 voies présentes dans chacun des 10 départements (40 vérifications).
+  // 2. Vérifier EduMaps (edumaps.db) : 3 catégories post-secondaires présentes, chaque département couvert, aucun scolaire.
+  // a) Chaque catégorie post-secondaire a au moins un établissement.
+  for (const category of ALL_THREE_CATEGORIES) {
+    const res = queryEdumaps({ typeEtablissement: category, distanceMaxKm: null, verifieSeulement: false }, settings)
+    assert.equal(res.available, true)
+    assert.ok(res.etablissements.length > 0, `EduMaps doit contenir au moins un établissement "${category}"`)
+  }
+
+  // b) Chaque département a au moins un établissement post-secondaire, et aucun scolaire.
+  const allowedCategories = new Set<string>(ALL_THREE_CATEGORIES)
   for (const dept of ALL_TEN_DEPARTMENTS) {
-    for (const pathway of ALL_FOUR_PATHWAYS) {
-      const res = queryEdumaps(
-        {
-          departement: dept,
-          typeEtablissement: pathway,
-          distanceMaxKm: null,
-          verifieSeulement: false,
-        },
-        settings,
-      )
-      assert.equal(res.available, true)
-      assert.ok(
-        res.etablissements.length > 0,
-        `EduMaps doit contenir au moins un établissement "${pathway}" dans le département "${dept}"`,
-      )
+    const res = queryEdumaps({ departement: dept, distanceMaxKm: null, verifieSeulement: false }, settings)
+    assert.ok(
+      res.etablissements.length > 0,
+      `EduMaps doit contenir au moins un établissement post-secondaire dans "${dept}"`,
+    )
+    for (const est of res.etablissements) {
+      assert.ok(!SCOLAIRE_CATEGORIES.has(est.categorie as string), `Établissement scolaire interdit : "${est.categorie}"`)
+      assert.ok(allowedCategories.has(est.categorie as string), `Catégorie EduMaps inattendue : "${est.categorie}"`)
     }
   }
 
@@ -80,7 +83,7 @@ try {
     settings,
   )
   assert.ok(grandAnseVariant.etablissements.length > 0, 'Doit normaliser "Grand-Anse" vers "Grand\'Anse"')
-  console.log('2/3 EduMaps (edumaps.db) OK : 40/40 combinaisons (10 départements × 4 voies) couvertes.')
+  console.log('2/3 EduMaps (edumaps.db) OK : 3 catégories post-secondaires + couverture départementale + exclusion des scolaires.')
 
   // 3. Vérifier runLocalFallbackAgent sur des questions naturelles complètes.
   const nationalOverview = runLocalFallbackAgent({
@@ -101,13 +104,13 @@ try {
   assert.ok(nippesSemiPro.sources.length > 0, 'Doit trouver des formations semi-pro dans les Nippes')
   assert.ok(/Nippes|Miragoâne/i.test(nippesSemiPro.texte), 'La réponse doit citer les Nippes ou Miragoâne')
 
-  const artiboniteClassic = runLocalFallbackAgent({
-    message: "Quelles écoles classiques existent dans l'Artibonite ?",
+  const artiboniteTechnique = runLocalFallbackAgent({
+    message: "Quelles écoles techniques existent dans l'Artibonite ?",
     settings,
   })
-  assert.equal(artiboniteClassic.meta.refus, false)
-  assert.ok(artiboniteClassic.sources.length > 0, "Doit trouver des écoles classiques dans l'Artibonite")
-  assert.ok(/Artibonite|Gonaïves|Saint-Marc/i.test(artiboniteClassic.texte))
+  assert.equal(artiboniteTechnique.meta.refus, false)
+  assert.ok(artiboniteTechnique.sources.length > 0, "Doit trouver des écoles techniques dans l'Artibonite")
+  assert.ok(/Artibonite|Gonaïves|Saint-Marc/i.test(artiboniteTechnique.texte))
 
   const grandAnseUniPro = runLocalFallbackAgent({
     message: "Quelles universités et écoles professionnelles y a-t-il dans la Grand'Anse ?",

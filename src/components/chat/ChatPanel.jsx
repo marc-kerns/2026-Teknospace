@@ -10,6 +10,8 @@ import {
   ArrowLeft,
   ArrowUpRight,
   Check,
+  ChevronDown,
+  ChevronUp,
   Copy,
   Eraser,
   ExternalLink,
@@ -1217,6 +1219,7 @@ function isEdupathResourceSource(source) {
 
 function ChatMessage({ message, copied, onCopy, onSpeak, onRetry, onExecuteAction, onOpenWebPage, streaming }) {
   const isUser = message.role === 'user'
+  const [sourcesOpen, setSourcesOpen] = useState(false)
   const verifiedResourceSources = useMemo(
     () => (Array.isArray(message.sources) ? message.sources.filter(isEdupathResourceSource) : []),
     [message.sources],
@@ -1273,37 +1276,46 @@ function ChatMessage({ message, copied, onCopy, onSpeak, onRetry, onExecuteActio
 
           {verifiedResourceSources.length > 0 && (
             <div className="mt-[10px] border-t border-line pt-[10px]">
-              <p className="flex items-center gap-[6px] text-[11.5px] font-bold uppercase tracking-wider text-muted">
-                <Globe2 size={12} className="text-success" aria-hidden="true" /> Sources vérifiées ({verifiedResourceSources.length})
-              </p>
-              <ul className="mt-[6px] space-y-[6px] text-[12px]">
-                {verifiedResourceSources.map((source, idx) => (
-                  <li key={`${source.id || source.chemin || source.url || source.titre}-${idx}`} className="flex flex-wrap items-center gap-x-[6px] gap-y-[4px] break-words text-text-soft">
-                    {source.id ? (
-                      <Link to={`/edumaps?school=${encodeURIComponent(source.id)}`} className="font-semibold text-primary underline">
-                        {source.titre}
-                      </Link>
-                    ) : source.chemin && source.chemin.startsWith('/') ? (
-                      <Link to={source.chemin} className="font-semibold text-primary underline">
-                        {source.titre}
-                      </Link>
-                    ) : (
-                      <span className="font-semibold text-text">{source.titre}</span>
-                    )}
-                    {source.chemin ? <span className="break-all font-mono text-[11px] text-muted">({source.chemin})</span> : null}
-                    {source.url ? (
-                      <button
-                        type="button"
-                        onClick={() => onOpenWebPage?.(source.url, source.titre)}
-                        className="inline-flex min-h-[32px] items-center gap-[3px] rounded-[6px] border border-primary-muted bg-primary-soft px-[8px] py-[2px] text-[11px] font-semibold text-primary transition-colors hover:bg-primary hover:text-on-primary lg:min-h-0 lg:px-[6px] lg:py-[1px]"
-                      >
-                        <ExternalLink size={10} aria-hidden="true" /> Ouvrir dans le site
-                      </button>
-                    ) : null}
-                    {source.dateVerification ? <span className="text-muted">· vérifié le {source.dateVerification}</span> : null}
-                  </li>
-                ))}
-              </ul>
+              <button
+                type="button"
+                onClick={() => setSourcesOpen((prev) => !prev)}
+                aria-expanded={sourcesOpen}
+                className="inline-flex min-h-[38px] items-center gap-[6px] rounded-[8px] border border-line bg-surface-2 px-[10px] py-[5px] text-[12px] font-semibold text-text-soft transition-colors hover:border-primary hover:text-primary lg:min-h-0 lg:px-[8px] lg:py-[4px]"
+              >
+                <Globe2 size={12} className="text-success" aria-hidden="true" />
+                <span>Voir les sources ({verifiedResourceSources.length})</span>
+                {sourcesOpen ? <ChevronUp size={12} aria-hidden="true" /> : <ChevronDown size={12} aria-hidden="true" />}
+              </button>
+              {sourcesOpen && (
+                <ul className="mt-[6px] space-y-[6px] text-[12px]">
+                  {verifiedResourceSources.map((source, idx) => (
+                    <li key={`${source.id || source.chemin || source.url || source.titre}-${idx}`} className="flex flex-wrap items-center gap-x-[6px] gap-y-[4px] break-words text-text-soft">
+                      {source.id ? (
+                        <Link to={`/edumaps?school=${encodeURIComponent(source.id)}`} className="font-semibold text-primary underline">
+                          {source.titre}
+                        </Link>
+                      ) : source.chemin && source.chemin.startsWith('/') ? (
+                        <Link to={source.chemin} className="font-semibold text-primary underline">
+                          {source.titre}
+                        </Link>
+                      ) : (
+                        <span className="font-semibold text-text">{source.titre}</span>
+                      )}
+                      {source.chemin ? <span className="break-all font-mono text-[11px] text-muted">({source.chemin})</span> : null}
+                      {source.url ? (
+                        <button
+                          type="button"
+                          onClick={() => onOpenWebPage?.(source.url, source.titre)}
+                          className="inline-flex min-h-[32px] items-center gap-[3px] rounded-[6px] border border-primary-muted bg-primary-soft px-[8px] py-[2px] text-[11px] font-semibold text-primary transition-colors hover:bg-primary hover:text-on-primary lg:min-h-0 lg:px-[6px] lg:py-[1px]"
+                        >
+                          <ExternalLink size={10} aria-hidden="true" /> Ouvrir dans le site
+                        </button>
+                      ) : null}
+                      {source.dateVerification ? <span className="text-muted">· vérifié le {source.dateVerification}</span> : null}
+                    </li>
+                  ))}
+                </ul>
+              )}
             </div>
           )}
 

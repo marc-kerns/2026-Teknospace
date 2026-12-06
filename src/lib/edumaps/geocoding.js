@@ -95,12 +95,10 @@ function mapOsmAmenityToCategory(tags = {}) {
   const amenity = tags.amenity || ''
   const name = normalize(tags.name || '')
   if (amenity === 'university') return 'universites'
-  if (amenity === 'kindergarten') return 'prescolaire_fondamental'
   if (amenity === 'language_school') return 'langues'
-  if (amenity === 'college' || /technique|professionnel|metier|formation/.test(name)) return 'professionnel'
-  if (/lycee|lycée/.test(name)) return 'lycees'
-  if (/informatique|code|tech/.test(name)) return 'informatique'
-  return 'secondaire'
+  if (amenity === 'college' || /technique|professionnel|metier|formation|informatique|code|tech/i.test(name)) return 'techniques'
+  // Les niveaux scolaires (school, kindergarten, lycée) sont exclus d'EduMaps.
+  return null
 }
 
 /* Charge de vrais établissements cartographiés dans OpenStreetMap dans la zone visible.
@@ -117,7 +115,7 @@ export async function fetchOsmSchoolsInBounds(bounds, signal) {
   }
 
   const bbox = `${south.toFixed(4)},${west.toFixed(4)},${north.toFixed(4)},${east.toFixed(4)}`
-  const query = `[out:json][timeout:12];(nwr["amenity"~"^(school|university|college|kindergarten|language_school)$"](${bbox}););out center 80;`
+  const query = `[out:json][timeout:12];(nwr["amenity"~"^(university|college|language_school)$"](${bbox}););out center 80;`
 
   const response = await fetch('https://overpass-api.de/api/interpreter', {
     method: 'POST',
@@ -140,6 +138,7 @@ export async function fetchOsmSchoolsInBounds(bounds, signal) {
     if (!Number.isFinite(lat) || !Number.isFinite(lon)) continue
 
     const category = mapOsmAmenityToCategory(tags)
+    if (!category) continue
     const city = tags['addr:city'] || tags['addr:suburb'] || 'Zone affichée'
     const street = [tags['addr:housenumber'], tags['addr:street']].filter(Boolean).join(' ')
 

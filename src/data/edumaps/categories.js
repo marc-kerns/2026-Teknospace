@@ -1,69 +1,38 @@
+/* ==========================================================================
+   Catégories EduMaps — ÉTABLISSEMENTS POST-SECONDAIRES UNIQUEMENT.
+   --------------------------------------------------------------------------
+   EduMaps ne référence plus les écoles primaires/fondamentales, les collèges
+   classiques ni les lycées (niveaux scolaires). Trois grandes catégories :
+   1. Universités & Enseignement supérieur
+   2. Écoles techniques & professionnelles
+   3. Écoles de langues
+   ========================================================================== */
+
 export const CATEGORY_IMAGES = {
   university: '/assets/aistudio/edumaps_university_campus_1796445633739_a8739438.jpg',
-  lycee: '/assets/aistudio/edumaps_lycee_school_1796445635162_db7a6ae9.jpg',
   workshop: '/assets/aistudio/edumaps_technical_workshop_1796445635270_45527163.jpg',
   digital: '/assets/aistudio/edumaps_digital_hub_1796445634995_9bcf7c52.jpg',
 }
 
 export const EDUMAPS_CATEGORIES = [
   {
-    id: 'prescolaire_fondamental',
-    label: 'Préscolaire & Fondamental',
-    shortLabel: 'Fondamental',
-    color: '#0EA5E9',
-    softBg: '#E0F2FE',
-    textColor: '#0369A1',
-    infoHint: 'Niveaux (1re–9e AF), adresse, coordonnées',
-    imageKey: 'lycee',
-  },
-  {
-    id: 'secondaire',
-    label: 'Secondaire (NS1–NS4)',
-    shortLabel: 'Secondaire',
-    color: '#5141DF',
-    softBg: '#ECEAFE',
-    textColor: '#21165F',
-    infoHint: 'NS1 à NS4, séries SVT / SMP / SES / LLA, options',
-    imageKey: 'lycee',
-  },
-  {
-    id: 'lycees',
-    label: 'Lycées publics',
-    shortLabel: 'Lycées',
-    color: '#21165F',
-    softBg: '#E6E4FA',
-    textColor: '#21165F',
-    infoHint: 'Filières, programmes du Nouveau Secondaire, contact',
-    imageKey: 'lycee',
-  },
-  {
     id: 'universites',
-    label: 'Universités & Écoles supérieures',
+    label: 'Universités & Enseignement supérieur',
     shortLabel: 'Universités',
     color: '#D97706',
     softBg: '#FEF3C7',
     textColor: '#92400E',
-    infoHint: 'Facultés, licences, masters, concours d’entrée',
+    infoHint: 'Universités, facultés, instituts et écoles supérieures spécialisées',
     imageKey: 'university',
   },
   {
-    id: 'professionnel',
-    label: 'Formation professionnelle',
-    shortLabel: 'Professionnel',
+    id: 'techniques',
+    label: 'Écoles techniques & professionnelles',
+    shortLabel: 'Techniques',
     color: '#059669',
     softBg: '#D1FAE5',
     textColor: '#065F46',
-    infoHint: 'Métiers, diplômes reconnus, durée de formation',
-    imageKey: 'workshop',
-  },
-  {
-    id: 'semi_professionnel',
-    label: 'Semi-professionnel',
-    shortLabel: 'Semi-pro',
-    color: '#0D9488',
-    softBg: '#CCFBF1',
-    textColor: '#115E59',
-    infoHint: 'Formations courtes, certificats pratiques, ateliers',
+    infoHint: 'CFP, écoles techniques, informatique, métiers et formations courtes',
     imageKey: 'workshop',
   },
   {
@@ -76,36 +45,6 @@ export const EDUMAPS_CATEGORIES = [
     infoHint: 'Anglais, français, espagnol, créole haïtien',
     imageKey: 'digital',
   },
-  {
-    id: 'informatique',
-    label: 'Informatique & Numérique',
-    shortLabel: 'Informatique',
-    color: '#6D28D9',
-    softBg: '#F3EEFE',
-    textColor: '#3B1E8C',
-    infoHint: 'Programmation, réseaux, bureautique, multimédia',
-    imageKey: 'digital',
-  },
-  {
-    id: 'technique',
-    label: 'Établissements techniques',
-    shortLabel: 'Technique',
-    color: '#EA580C',
-    softBg: '#FFEDD5',
-    textColor: '#9A3412',
-    infoHint: 'Électricité, mécanique, construction, télécoms',
-    imageKey: 'workshop',
-  },
-  {
-    id: 'specialise',
-    label: 'Centres spécialisés',
-    shortLabel: 'Spécialisé',
-    color: '#7C3AED',
-    softBg: '#EDE9FE',
-    textColor: '#5B21B6',
-    infoHint: 'Santé, agriculture, commerce, arts, diplomatie',
-    imageKey: 'university',
-  },
 ]
 
 export const CATEGORY_MAP = Object.fromEntries(EDUMAPS_CATEGORIES.map((c) => [c.id, c]))
@@ -114,7 +53,7 @@ export const VERIFICATION_STATUS = {
   confirmed: {
     id: 'confirmed',
     label: 'Confirmé',
-    description: 'Établissement et source vérifiés dans le répertoire TeknoSpace / organismes publics.',
+    description: 'Établissement et source vérifiés dans le répertoire EDUPATH AI / organismes publics.',
     badgeClass: 'bg-success-soft text-success border-success/30',
   },
   partial: {

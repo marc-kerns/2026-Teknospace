@@ -226,7 +226,7 @@ export default function EduMapsSidebar({
             </div>
           </div>
 
-          {/* Catégories éducatives (10 catégories) */}
+          {/* Catégories post-secondaires (3 catégories) */}
           <div>
             <div className="mb-1.5 flex items-center justify-between">
               <p className="text-xs font-semibold uppercase tracking-wider text-muted">Catégories de formation</p>

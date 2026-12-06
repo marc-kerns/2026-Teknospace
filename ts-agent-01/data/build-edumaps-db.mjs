@@ -122,17 +122,14 @@ for (const est of EDUMAPS_ESTABLISHMENTS) {
   const linked = est.resourceId ? resourceMap.get(est.resourceId) : null
   const cats = new Set([est.category, ...(est.categories || [])])
   const voieKeywords = []
-  if (cats.has('prescolaire_fondamental') || cats.has('secondaire') || cats.has('lycees')) {
-    voieKeywords.push('ecole classique enseignement classique fondamental secondaire lycee menfp')
-  }
-  if (cats.has('professionnel') || cats.has('technique')) {
-    voieKeywords.push('ecole professionnelle formation professionnelle technique infp cfp metiers')
-  }
-  if (cats.has('semi_professionnel') || cats.has('langues') || cats.has('informatique')) {
-    voieKeywords.push('semi-professionnel semi professionnel formation courte atelier certificat')
-  }
-  if (cats.has('universites') || cats.has('specialise')) {
+  if (cats.has('universites')) {
     voieKeywords.push('universite enseignement superieur faculte licence concours')
+  }
+  if (cats.has('techniques')) {
+    voieKeywords.push('ecole technique professionnelle formation professionnelle infp cfp metiers informatique semi-professionnel formation courte atelier certificat')
+  }
+  if (cats.has('langues')) {
+    voieKeywords.push('ecole de langues anglais francais espagnol creole institut linguistique')
   }
 
   const combinedText = [

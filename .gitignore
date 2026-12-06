@@ -16,3 +16,8 @@ server/storage/*
 # Sauvegardes locales (archives et snapshots de base)
 sauvegardes/
 .vercel
+
+# Artefacts de build / outils locaux (non versionnés)
+build-tmp/
+package-lock.json
+backups/
